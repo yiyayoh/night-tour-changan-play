@@ -995,7 +995,7 @@ function focusedCityCharacter(story,box){
   const records=[],group=new THREE.Group();group.name='working-town-people';scene.add(group);
   for(const n of list){const front=n.world==='palace'?0:-Math.PI/2,source=n.profile==='music'?0:n.profile==='boat'?Math.PI:-Math.PI/2,angle=front-source,c=Math.cos(angle),s=Math.sin(angle),y0=ground(n.point[0],n.point[1]);
    const add=(x,y,z,w,h,d,color,echo=false,rotation=0)=>{records.push({id:n.id,x:n.point[0]+x*c+z*s,y:y0+y,z:n.point[1]-x*s+z*c,w,h,d,color:palette[color]||color,ry:angle+rotation,echo});};
-   focusedCityCharacter({type:n.profile},(x,y,z,w,h,d,color)=>add(x-1.32,y,z-.45,w,h,d,color));
+   if(n.world!=="city")focusedCityCharacter({type:n.profile},(x,y,z,w,h,d,color)=>add(x-1.32,y,z-.45,w,h,d,color));
    // A work surface is on the figure's facing side, outside the main route.
    const localFront=source;const fx=Math.sin(localFront)*1.15,fz=Math.cos(localFront)*1.15;
    add(fx,.66,fz,1.08,.14,.85,'wood');for(const dx of [-.40,.40])for(const dz of [-.30,.30])add(fx+dx,.31,fz+dz,.11,.62,.11,'wood');
@@ -2948,7 +2948,7 @@ entries.forEach(b=>b.onclick=()=>{if(gallery.hidden)openGallery();else closeGall
         });
         await Promise.all([city,renderer]);
         stage='build';window.setCityLoadProgress(.16,'正在生成可漫游的长安…');heartbeat(120000);
-        await frame();await script('assets/changan-engine.js?v=c9c468fdde44bfe7');
+        await frame();await script('assets/changan-engine.js?v=a1736595035481f2');
       }else{
         (0,eval)(document.getElementById('changanBundle').textContent);
         await frame();(0,eval)(document.getElementById('changanEngine').textContent);

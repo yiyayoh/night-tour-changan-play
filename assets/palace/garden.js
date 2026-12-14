@@ -50,11 +50,42 @@ function surfaces(THREE){const p=[],c=[],cache=new Map();let patches=0;function 
  let pavedLevel=0;function pave(x0,z0,x1,z1,y=.032){y+=pavedLevel++*.00025;rect(x0,z0,x1,z1,y,'#747c70');let row=0;for(let z=z0;z<z1;z+=1.25,row++)for(let x=x0-(row%2?.8:0);x<x1;x+=1.6)rect(Math.max(x0,x)+.009,z+.009,Math.min(x1,x+1.6)-.009,Math.min(z1,z+1.25)-.009,y+.003,'#8d9388',.985+(Math.sin(x*7+z*9)+1)*.012);}
  pave(-4.5,-171,4.5,332,.045);for(const z of[275,212,141,84,-87,-151])pave(-129,z,129,z+3.8);for(const x of[-67,67])pave(x-1.8,-151,x+1.8,276);
  for(const x of[-40,40])pave(x-2.3,-77,x+2.3,75);pave(-64,-109,-27,-103);pave(-113,-95,-67,-91);pave(-45,-170,-41,-144);pave(70,94,116,98);
+ // The axial stone path has inset borders. Keep the existing walk and stair levels.
+ for(const side of [-1,1]){
+  const x=side*4.15;
+  rect(x-.32,-171,x+.32,332,.056,'#444d52');
+  for(const t of [-1,1])rect(x+.26*t-.027,-171,x+.26*t+.027,332,.061,'#b9a17b');
+  for(let j=-170;j<332;j+=1.25){
+   rect(x-.17,j-.51,x+.17,j+.51,.06,'#788482');
+   rect(x-.095,j-.11,x+.095,j+.11,.063,'#c5ad82');
+  }
+ }
  pave(-63,-127.8,-29,-124.2,.242);
  rect(77,61,115,95,.051,'#967f5e');for(const z of[62,90])rect(88,z-.025,104,z+.025,.054,'#b3a686');
  // Organic, stepped planting areas rather than a giant green rectangle.
  for(const[x,z,w,d]of[[-120,-102,18,24],[-106,-99,15,12],[-65,-151,17,13],[-28,-147,9,11],[-58,-160,14,18],[-30,-160,13,18]])rect(x-w/2,z-d/2,x+w/2,z+d/2,.023,'#52614b');
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const material=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),mesh=new THREE.Mesh(g,material);mesh.name='palace-exterior-surfaces';mesh.userData={patches,usesImages:false,quietCourts:true};return{mesh,batches:1,dispose(){g.dispose();material.dispose();}};
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const material=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),mesh=new THREE.Mesh(g,material);
+ // Use distance to the gate bays to bake the lighting falloff into the surface shader.
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 courtXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n courtXZ=position.xz;');
+  shader.fragmentShader='varying vec2 courtXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 q=abs(courtXZ);
+   float portal=min(abs(courtXZ.y-285.),abs(courtXZ.y-222.));
+   float lampDist=length(vec2(q.x-7.,portal-7.31));
+   float outer=length(vec2(abs(mod(q.x-17.23,4.82)-2.41),abs(courtXZ.y-285.)-7.31));
+   if(q.x>17.23&&q.x<31.69)lampDist=min(lampDist,outer);
+   float lampGlow=exp(-.05*lampDist*lampDist);
+   float shadow=1.-.6*(1.-smoothstep(5.,10.,portal));
+   vec2 cell=vec2(floor(courtXZ.y*.82),floor(courtXZ.x*.52+.5*mod(floor(courtXZ.y*.82),2.)));
+   vec2 slab=fract(vec2(courtXZ.x*.52+.5*mod(cell.x,2.),courtXZ.y*.82));
+   float joint=min(min(slab.x,1.-slab.x),min(slab.y,1.-slab.y));
+   float tone=fract(sin(dot(cell,vec2(38.21,93.93)))*43123.21);
+   float border=step(4.5,q.x)*(1.-smoothstep(13.,23.,portal));
+   diffuseColor.rgb*=mix(vec3(.68,.79,.95),vec3(2.6,1.49,.66),lampGlow)*shadow;
+   diffuseColor.rgb*=mix(1.,(.82+.3*tone)*(.72+.28*smoothstep(.0,.015,joint)),border);
+  `);
+ };
+ mesh.name='palace-exterior-surfaces';mesh.userData={patches,usesImages:false,quietCourts:true};return{mesh,batches:1,dispose(){g.dispose();material.dispose();}};
 }
 function createUI({storage,open,close,canReach,go,listen,dialog,onChange}){
  const book=state(storage);let current=null,turns=[0,1,0],shots=[],message='';const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

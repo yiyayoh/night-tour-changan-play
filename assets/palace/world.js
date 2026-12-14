@@ -34,8 +34,23 @@
   roof(0,73,16,7,8.5);for(const x of[-7,7])box(x,4.2,73,1.3,8.4,1.3,'red',true,'column');box(0,8.35,73,16,.4,1,'wood',false,'beam');plaque('兩儀門',0,7.55,73.6,5.0);
   // Sheltered connecting galleries, with distinct rear garden and court.
   for(const x of[-40,40]){box(x,6.5,36,4,.45,41,'tile',false);for(const z of[18,30,42,54])box(x,3.2,z,.7,6.4,.7,'red',true,'column');}
-  function hangingLamp(x,y,z){box(x,y+1.1,z,.08,2.2,.08,'wood',false,'lamp-chain');box(x,y,z,.62,.86,.62,'lamp',false,'hanging-lantern');for(const side of[-1,1]){box(x+side*.33,y,z,.07,.9,.7,'wood',false,'lantern-frame');box(x,y+side*.45,z,.74,.08,.74,'wood',false,'lantern-frame');}box(x,y-.65,z,.08,.4,.08,'red',false,'tassel');}
-  function tree(x,z){box(x,2.2,z,1,4.4,1,'wood',true,'tree');for(let i=0;i<3;i++)box(x+i*.3,5+i*.8,z,5.5-i*.7,1.5,4.4-i*.6,'leaf',false);}
+  function hangingLamp(x,y,z){box(x,y+1.1,z,.08,2.2,.08,'wood',false,'lamp-chain');
+   box(x,y,z,1.05,1.26,1.05,'lamp',false,'hanging-lantern','ball');
+   for(let k=0;k<8;k++){
+    const a=k*Math.PI/4;
+    round(x+.498*Math.cos(a),y,z+.498*Math.sin(a),.021,.86,'red',false,'lantern-frame');
+   }
+   for(const side of [-1,1]){
+    round(x,y+side*.42,z,.44,.067,'gold',false,'lantern-frame');
+    round(x,y+side*.53,z,.35,.15,'wood',false,'lantern-frame');
+   }
+   round(x,y-.81,z,.049,.48,'gold',false,'tassel');
+   round(x,y-1.06,z,.087,.32,'red',false,'tassel');}
+  function tree(x,z){box(x,2.2,z,1,4.4,1,'wood',true,'tree');
+   for(let i=0;i<14;i++){
+    const a=i*2.4,r=2.05-i*.12;
+    box(x+r*Math.cos(a),4.4+i*.23,z+r*Math.sin(a),2.53,1.94,2.36,'leaf',false,'canopy','garden-rock');
+   }}
   for(const p of[[-35,44],[35,44],[-17,34],[17,34],[-38,-24],[38,-24],[-16,-66],[16,-66]])tree(...p);
   for(const x of[-21,21]){box(x,.25,41,8,.5,12,'stone',true,'platform');box(x,.56,41,6.7,.12,10.8,'water',false);for(const z of[36,46])box(x,.75,z,7,.7,.65,'stone',true);}
   function desk(x,z,color='wood'){box(x,.86,z,3.2,.3,1.8,color,true);for(const dx of[-1.2,1.2])box(x+dx,.44,z,.25,.88,1.4,color,true);}
@@ -57,7 +72,10 @@
    // Stone courses and stair nosings read at walking height, without new collision barriers.
    for(const side of[-1,1]){box(x,base-.06,z+side*(d/2+3.04),w+6.1,.12,.18,'foundation',false,'plinth-coping');box(x,base*.45,z+side*(d/2+3.03),w+5.9,.045,.08,'joint',false,'stone-course');for(let px=-w/2-2;px<w/2+3;px+=2.8)box(x+px,base*.68,z+side*(d/2+3.045),.025,base*.5,.025,'joint',false,'stone-joint');}
    const n=Math.ceil(base/.18);for(const side of[-1,1])for(let i=0;i<n;i++){const h=base*(i+1)/n;box(x,h/2,z+side*(d/2+3+(n-i-.5)*.65),8,h,.67,'stone',true,'platform');box(x,h-.035,z+side*(d/2+3+(n-i-.5)*.65)+side*.32,8.1,.07,.12,'foundation',false,'stair-nosing');}
-   for(let i=0;i<=bays;i++)for(const side of[-1,1]){const px=x-w/2+i*w/bays;round(px,base+.16,z+side*d/2,.76,.32,'stone',false,'column-base').shape='base';round(px,base+.36,z+side*d/2,.57,.10,'stone',false,'base-ring');round(px,base+height/2,z+side*d/2,style==='state'?.55:.42,height,'red',true,'column').shape='column';bracket(px,base+height,z+side*d/2);}
+   for(let i=0;i<=bays;i++)for(const side of[-1,1]){const px=x-w/2+i*w/bays;round(px,base+.16,z+side*d/2,.76,.32,'stone',false,'column-base').shape='base';round(px,base+.36,z+side*d/2,.57,.10,'stone',false,'base-ring');round(px,base+height/2,z+side*d/2,style==='state'?.55:.42,height,'red',true,'column').shape='column';bracket(px,base+height,z+side*d/2);
+    for(const t of [.53,height-.56,height-.35])round(px,base+t,z+side*d/2,style==='state'?.567:.44,.09,'gold',false,'ferrule');
+    for(const k of [-1,1])box(px+k*.53,base+height+.49,z+side*(d/2+.32),1.46,.15,.28,'teal',false,'painted-brace').rz=k*.58;
+   }
    for(const side of[-1,1]){
     if(!openSides)box(x+side*w/2,base+height/2,z,.7,height,d,wallColor,true,'wall');
     if(!openSides)box(x+side*(w/4+2),base+height/2,z-d/2,w/2-4,height,.7,wallColor,true,'wall');
@@ -96,7 +114,92 @@
    for(let x=-width/2+1;x<width/2;x+=5)for(const side of[-1,1]){round(x,deckTop+columnHeight/2,z+side*5,.35,columnHeight,'red',false,'column');bracket(x,deckTop+columnHeight,z+side*5,.75);}
    for(const side of[-1,1])box(0,deckTop+columnHeight+1.1,z+side*5,width+2,.4,.6,'wood',false,'roof-bearing-beam');
    box(0,deckTop+columnHeight+.6,z,width,.2,11.4,'ceiling',false,'ceiling');
-   for(const side of[-1,1]){box(0,deckTop+.95,z+side*5.9,width,.20,.20,'wood',false,'gate-rail');box(0,deckTop+.35,z+side*5.9,width,.18,.20,'wood',false,'gate-rail');for(let px=-width/2+.6;px<width/2;px+=1.25)box(px,deckTop+.58,z+side*5.9,.12,1.12,.12,'red',false,'baluster');for(let px=-width/2-1;px<width/2+1;px+=1.2)box(px,deckTop+columnHeight+1.05,z+side*6.5,.18,.20,3.0,'wood',false,'eave-rafter');for(const px of[-20,-7,7,20].filter(v=>Math.abs(v)<width/2-1))hangingLamp(px,pierTop-.85,z+side*5.6);}
+   for(const side of[-1,1]){box(0,deckTop+.95,z+side*5.9,width,.20,.20,'wood',false,'gate-rail');box(0,deckTop+.35,z+side*5.9,width,.18,.20,'wood',false,'gate-rail');for(let px=-width/2+.6;px<width/2;px+=1.25)box(px,deckTop+.58,z+side*5.9,.12,1.12,.12,'red',false,'baluster');for(let px=-width/2-1;px<width/2+1;px+=1.2)box(px,deckTop+columnHeight+1.05,z+side*6.5,.18,.20,3.0,'wood',false,'eave-rafter');}
+   // Applied woodwork sits outside the piers. Preserve all three passage widths.
+   for(const s of [-1,1]){
+    const face=z+s*6;
+    const trim=(x,y,d,w,h,t,col)=>box(x,y,face+d*s,w,h,t,col,false,'gate-trim');
+    for(const [x,w]of gaps){
+     for(const side of [-1,1]){
+      const a=x+side*(w/2+.47);
+      trim(a,pierTop/2,.23,.83,pierTop,.55,'red');
+      for(const [y,h,c]of [[.57,1.14,'stone'],[1.21,.18,'gold'],[pierTop-.5,.55,'wood'],[pierTop-.87,.13,'gold']])trim(a,y,.27,.93,h,.69,c);
+      for(let y=1.73;y<pierTop-1;y+=.79)box(a,y,face+s*.52,.2,.2,.16,'gold',false,'stud','ball');
+      for(const depth of [1.3,5.91,10.7]){
+       trim(x+side*(w/2+.02),pierTop/2,-depth,.12,pierTop,.47,'wood');
+       trim(x,pierTop-.12,-depth,w,.25,.48,'red');
+      }
+     }
+     trim(x,pierTop+.18,.25,w+2.2,.44,.65,'red');
+     trim(x,pierTop+.41,.25,w+2.5,.085,.82,'gold');
+    }
+    for(const side of [-1,1]){
+     const spans=[[7,2.87]];
+     if(width>50)spans.push([19.64,3.3],[24.46,3.3],[29.28,3.3]);
+     for(const [offset,w] of spans){
+      const x=offset*side,y=pierTop*.51;
+      trim(x,.63,.15,w+.71,1.26,.42,'foundation');
+      trim(x,1.3,.23,w+.77,.12,.56,'stone');
+      trim(x,y,.13,w,pierTop*.62,.27,'wood');
+      trim(x,y,.28,w-.22,pierTop*.62-.23,.11,'red');
+      for(const k of [-1,1]){
+       trim(x+k*(w/2-.22),y,.36,.063,pierTop*.62-.44,.06,'gold');
+       trim(x,y+k*(pierTop*.31-.22),.36,w-.44,.068,.06,'gold');
+      }
+      // Bronze ring pull and petalled bosses stand out from a recessed door panel.
+      const disc=(dx,dy,r,depth,col)=>{
+       const b=round(dx,dy,face+s*depth,r,.082,col,false,'door-boss');b.rx=Math.PI/2;
+      };
+      disc(x,y,.95,.395,'wood');disc(x,y,.861,.45,'gold');disc(x,y,.768,.52,'teal');
+      for(let j=0;j<12;j++){
+       const a=j*Math.PI/6;
+       const petal=box(x+.48*Math.cos(a),y+.48*Math.sin(a),face+s*.568,.52,.168,.136,'gold',false,'chased-petal','ball');
+       petal.rz=a;
+      }
+      disc(x,y,.31,.619,'wood');disc(x,y,.237,.69,'gold');
+      for(let j=0;j<18;j++){
+       const a=j*Math.PI/9;
+       trim(x+.406*Math.cos(a),y-.405+.41*Math.sin(a),.787,.175,.071,.126,'gold').rz=a+Math.PI/2;
+      }
+      for(const k of [-1,1]){
+       const h=y+k*(pierTop*.31-.53);
+       for(const v of [-1,0,1])disc(x+.63*v,h,.082,.407,'gold');
+       trim(x,h-k*.24,.38,w-.49,.071,.085,'wood');
+      }
+      trim(x,pierTop-.35,.64,.2,.21,1.58,'wood');
+      hangingLamp(x,pierTop-1.53,face+s*1.31);
+     }
+    }
+    for(const [cx,gap] of gaps){
+     for(const side of [-1,1]){
+      const px=cx+side*(gap/2+.45);
+      for(let j=0;j<4;j++){
+       trim(px,pierTop-.76+j*.19,.47+j*.12,.84+j*.21,.16,.94,j%2?'teal':'red');
+       trim(px,pierTop-.69+j*.19,.93+j*.12,.74+j*.21,.046,.088,'gold');
+      }
+      trim(px-side*.73,pierTop-.42,.5,1.76,.16,.21,'wood').rz=-side*.64;
+      for(const depth of [1.7,4.6,7.5,10.4]){
+       const a=cx+side*(gap/2-.025);
+       trim(a,pierTop*.46,-depth,.11,pierTop*.86,2.68,'red');
+       for(let row=0;row<6;row++)for(let k=-1;k<=1;k++)
+        box(a-side*.082,pierTop*(.13+row*.131),face-s*(depth+k*.79),.156,.23,.23,'gold',false,'door-nail','ball');
+      }
+     }
+    }
+    for(let px=-width/2+1;px<width/2;px+=2){
+     trim(px,deckTop-.73,.18,1.96,.51,.33,'teal');
+     trim(px,deckTop-.73,.37,.29,.29,.07,'gold').rz=Math.PI/4;
+     for(const side of [-1,1])trim(px+side*.55,deckTop-.73,.37,.65,.059,.08,'gold');
+    }
+    for(const y of [deckTop-.34,deckTop+.96]){
+     trim(0,y,.13,width+.18,.12,.28,'gold');
+    }
+    for(let x=-width/2+3.5;x<width/2-1;x+=5){
+     trim(x,deckTop+columnHeight*.56,-1.63,4.7,columnHeight*.76,.13,'window');
+     for(let k=-4;k<=4;k++)trim(x+k*.48,deckTop+columnHeight*.56,-1.51,.093,columnHeight*.76,.15,'wood');
+     for(const k of [-1,1])trim(x,deckTop+columnHeight*.56+k*columnHeight*.24,-1.47,4.65,.107,.16,'gold');
+    }
+   }
    for(const side of[-1,1])for(let yy=.7;yy<pierTop;yy+=.72){for(const[c,gap]of gaps)for(const sx of[-1,1])box(c+sx*(gap/2+.40),yy,z+side*6.02,.75,.045,.035,'joint',false,'gate-masonry-joint');}roof(0,z,width,13,deckTop+columnHeight+1.25,'tile',title==='承天门'?'hip':'gable');plaque(title==='承天门'?'承天門':'太極門',0,pierTop+1.2,z+6.12,title==='承天门'?6.4:5.2);
    buildings.push({title,x:0,z,w:width,d:12,deckTop,columnHeight,kind:'gate',style:title==='承天门'?'monumental-gate':'inner-gate',basis:title==='承天门'?'three-passages-attested/upper-structure-inferred':'inferred-form'});
   }
@@ -166,6 +269,6 @@
   return[];
  }
  function direction(yaw,forward,right){return {x:Math.sin(yaw)*forward-Math.cos(yaw)*right,z:Math.cos(yaw)*forward+Math.sin(yaw)*right};}
- function roofMesh(b){const vertices=[],colors=[],nu=Math.max(16,Math.min(144,Math.ceil(b.w/.5))),nv=16;function point(face,u,t){const hx=b.w/2-b.d*(b.shape==='gable'?Math.min(t,.35):t)/2,hz=b.d*(1-t)/2,x=face<2?u*hx:(face===2?1:-1)*hx,z=face<2?(face===0?1:-1)*hz:u*hz,y=b.h*(.72*t+.28*t*t)+.25*Math.pow(Math.abs(u),10)*Math.pow(1-t,4)+.05*Math.pow(Math.sin((u+1)*Math.PI*Math.round(b.w/.85)/2),2)*Math.pow(1-t,.45);return[x/b.w,y/b.h-.5,z/b.d];}for(let face=0;face<4;face++)for(let v=0;v<nv;v++)for(let u=0;u<nu;u++){const a=u/nu*2-1,d=(u+1)/nu*2-1,t=v/nv,next=(v+1)/nv,points=[point(face,a,t),point(face,d,t),point(face,d,next),point(face,a,t),point(face,d,next),point(face,a,next)],shade=(u%2?.91:1.02)*(v%4===0?.93:1);for(const p of points){vertices.push(...p);const gable=b.shape==='gable'&&face>=2&&v/nv>=.35;colors.push(gable?shade*1.2:shade,gable?shade*.70:shade,gable?shade*.45:shade);}}return{vertices,colors};}
+ function roofMesh(b){const vertices=[],colors=[],nu=Math.max(16,Math.min(144,Math.ceil(b.w/.5))),nv=16;function point(face,u,t){const hx=b.w/2-b.d*(b.shape==='gable'?Math.min(t,.35):t)/2,hz=b.d*(1-t)/2,x=face<2?u*hx:(face===2?1:-1)*hx,z=face<2?(face===0?1:-1)*hz:u*hz,y=b.h*(.72*t+.28*t*t)+.25*Math.pow(Math.abs(u),10)*Math.pow(1-t,4)+.05*Math.pow(Math.sin((u+1)*Math.PI*Math.round(b.w/.85)/2),2)*Math.pow(1-t,.45);return[x/b.w,y/b.h-.5,z/b.d];}for(let face=0;face<4;face++)for(let v=0;v<nv;v++)for(let u=0;u<nu;u++){const a=u/nu*2-1,d=(u+1)/nu*2-1,t=v/nv,next=(v+1)/nv,points=[point(face,a,t),point(face,d,t),point(face,d,next),point(face,a,t),point(face,d,next),point(face,a,next)],shade=(u%2?.82:1.17)*(v%2===0?.86:1.06);for(const p of points){vertices.push(...p);const gable=b.shape==='gable'&&face>=2&&v/nv>=.35;colors.push(gable?shade*1.2:shade,gable?shade*.70:shade,gable?shade*.45:shade);}}return{vertices,colors};}
  root.ChanganPalaceWorld={layout,physics,direction,roofMesh,route,segment};if(typeof module!=='undefined')module.exports=root.ChanganPalaceWorld;
 })(typeof window!=='undefined'?window:globalThis);

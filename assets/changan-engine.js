@@ -1155,7 +1155,7 @@ function syncWalkingRenderQuality(){
   walkingRenderScale=window.changanSelectedQuality==='auto'&&quality.light?.72:1;walkingPendingScale=null;walkingLastInputAt=performance.now();resetWalkingDrawSampling();
  }
  if(window.changanSelectedQuality!=='auto'){walkingRenderScale=1;walkingPendingScale=null;}
- const budget=quality.light?380000:1600000,sizeScale=Math.min(1,Math.sqrt(budget/Math.max(1,host.clientWidth*host.clientHeight)));
+ const budget=quality.light?380000:window.changanSelectedQuality==='auto'?1000000:1600000,sizeScale=Math.min(1,Math.sqrt(budget/Math.max(1,host.clientWidth*host.clientHeight)));
  const ratio=walking?Math.min(quality.pixelRatio,quality.light?1:1.25,sizeScale)*walkingRenderScale:quality.pixelRatio;
  if(renderer.getPixelRatio()!==ratio){renderer.setPixelRatio(ratio);cityComposerDirty=true;}
  if(!walking&&cityComposerDirty)syncCityComposerSize();
@@ -2828,7 +2828,11 @@ window.changanNavigate=(name,options)=>chooseView(name,options);window.changanFr
 const silkRoot=new THREE.Group(),silkRoof=[],silkDetail=[],silkRibs=[];
 silkRoot.name='changan-artisans';scene.add(silkRoot);
 function cullFineWork(){
- const near=mesh=>{const sphere=mesh.geometry.boundingSphere;return sphere.center.distanceToSquared(camera.position)<(sphere.radius+105)**2};
+ const near=mesh=>{
+  const g=mesh.geometry;
+  if(!g.boundingBox)g.computeBoundingBox();
+  return g.boundingBox.distanceToPoint(camera.position)<(walk.active?58:105);
+ };
  for(const m of silkRibs)m.visible=!quality.light&&!roofHidden&&near(m);
  for(const m of silkDetail)m.visible=!quality.light&&near(m);
 }
@@ -2845,7 +2849,8 @@ function syncSilhouettes(){
  let buffer,originX=0,originZ=0,cos=1,sin=0;
  function local(x,z,angle=0){originX=x;originZ=z;cos=Math.cos(angle);sin=Math.sin(angle)}
  function batch(kind){
-  const k=kind+':'+Math.floor(originX/112)+','+Math.floor(originZ/112);
+  const size=kind==='detail'||kind==='roof-fine'?48:112;
+  const k=kind+':'+Math.floor(originX/size)+','+Math.floor(originZ/size);
   if(!buckets.has(k))buckets.set(k,{kind,pos:[],col:[],idx:[]});
   buffer=buckets.get(k);
  }

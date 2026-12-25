@@ -53,15 +53,15 @@
    }}
   for(const p of[[-35,44],[35,44],[-17,34],[17,34],[-38,-24],[38,-24],[-16,-66],[16,-66]])tree(...p);
   for(const x of[-21,21]){box(x,.25,41,8,.5,12,'stone',true,'platform');box(x,.56,41,6.7,.12,10.8,'water',false);for(const z of[36,46])box(x,.75,z,7,.7,.65,'stone',true);}
-  function desk(x,z,color='wood'){box(x,.86,z,3.2,.3,1.8,color,true);for(const dx of[-1.2,1.2])box(x+dx,.44,z,.25,.88,1.4,color,true);}
-  for(const id of['rain-report','work-ledger','silk-book','court-draft','court-map']){const[x,z]=targetsAt[id];desk(x,z);box(x,1.04,z,2,.05,1.2,'paper',false);for(let i=0;i<3;i++)box(x-.55+i*.45,1.075,z,.06,.015,.75,'ink',false);}
+  function desk(x,z,color='wood'){box(x,.86,z,3.2,.3,1.8,color,true).replaced=true;for(const dx of[-1.2,1.2])box(x+dx,.44,z,.25,.88,1.4,color,true).replaced=true;}
+  for(const id of['rain-report','work-ledger','silk-book','court-draft','court-map']){const[x,z]=targetsAt[id];desk(x,z);box(x,1.04,z,2,.05,1.2,'paper',false).replaced=true;for(let i=0;i<3;i++)box(x-.55+i*.45,1.075,z,.06,.015,.75,'ink',false).replaced=true;}
   box(-5,1.13,-41,.35,.12,.35,'red',false).echo='seal';
   for(const x of[-6,-4])box(x,1.18,-41,.4,.25,1.2,'paper',false).echo='records';
   box(5,1.13,-41,.8,.13,1.1,'gold',false).echo='dawn';
-  box(33,1.5,-2,2.8,.3,.6,'wood',true);for(const x of[31.8,34.2])box(x,.85,-2,.2,1.7,.3,'wood',true);box(33,1.05,-2,1.7,1.3,.15,'silk',false);
+  box(33,1.5,-2,2.8,.3,.6,'wood',true).replaced=true;for(const x of[31.8,34.2])box(x,.85,-2,.2,1.7,.3,'wood',true).replaced=true;box(33,1.05,-2,1.7,1.3,.15,'silk',false).replaced=true;
   box(0,2.1,-54,10,4.2,1,'screen',true,'wall').replaced=true;for(const x of[-4,-2,0,2,4])box(x,2.2,-53.4,.12,3.6,.1,'gold',false).replaced=true;
   for(const x of[-33,-21])for(const z of[-2,16]){box(x,1.1,z,2,2.2,1,'wood',true,'bookcase-base').replaced=true;for(let i=0;i<5;i++)box(x,0.5+i*.35,z+.55,1.65,.15,.2,i%2?'paper':'ink',false).replaced=true;}
-  for(const x of[-10,10]){box(x,.5,-48,2.2,1,1.3,'red',true);box(x,.9,-49,2.2,1.8,.3,'wood',true);}
+  for(const x of[-10,10]){box(x,.5,-48,2.2,1,1.3,'red',true).replaced=true;box(x,.9,-49,2.2,1.8,.3,'wood',true).replaced=true;}
   function person(id,cloth){const[x,z]=targetsAt[id];box(x,.75,z,.9,1.5,.55,cloth,true,'actor').replaced=true;}
   person('wei-zheng','purple');person('empress-zhangsun','teal');person('li-shimin','ochre');
   for(const b of boxes)if(['prop','actor'].includes(b.kind)&&halls.slice(0,3).some(h=>Math.abs(b.x-h.x)<h.w/2&&Math.abs(b.z-h.z)<h.d/2))b.y+=.36;
@@ -215,7 +215,7 @@
   for(const x of[-88,88])box(x,3,222,104,6,2,'wall',true,'wall');
   largeHall(0,125,62,30,'太极殿',{height:10,base:1.8,bays:11,style:'state',sign:'太極殿'});
   // Low seating, screens and floor mats are interpretive furnishings, not a Qing dragon-throne interior.
-  box(0,2.1,116,10,.6,5,'wood',true,'platform');box(0,2.68,115,3,.55,1.8,'red',true);box(0,3.2,114.2,3,1.5,.3,'wood',true);box(0,4.15,111,12,4.5,.5,'screen',true,'wall').replaced=true;
+  box(0,2.1,116,10,.6,5,'wood',true,'platform').replaced=true;box(0,2.68,115,3,.55,1.8,'red',true).replaced=true;box(0,3.2,114.2,3,1.5,.3,'wood',true).replaced=true;box(0,4.15,111,12,4.5,.5,'screen',true,'wall').replaced=true;
   for(const x of[-12,-8,8,12])box(x,1.85,126,2.3,.10,3.2,'silk',false,'mat');
   for(const x of[-18,18]){round(x,2.5,117,.5,1.4,'gold',true,'censer').replaced=true;round(x,3.3,117,.8,.24,'gold').replaced=true;}
   largeHall(0,-126,34,20,'甘露殿·位置推定',{height:7.8,base:.9,style:'residence',sign:'甘露殿'});

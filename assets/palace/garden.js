@@ -22,10 +22,10 @@ function layout(){
  targets.push({id:'garden-water',title:'池苑理水',x:-27,z:-105,kind:'garden'});
  // A modest practice ground, not a reconstructed full royal polo stadium.
  for(const x of[76.4,115.6])box(x,.10,78,.35,.20,36,'stone');for(const z of[60.2,96])box(96,.10,z,39,.20,.35,'stone');
- for(const x of[89.5,102.5])box(x,1.55,62,1,3.1,.7,'wood',true,'garden-goal');box(96,3.0,62,14,.5,.7,'wood',true,'garden-goal');
+ for(const x of[89.5,102.5])box(x,1.55,62,1,3.1,.7,'wood',true,'garden-goal').replaced=true;box(96,3.0,62,14,.5,.7,'wood',true,'garden-goal').replaced=true;
  // Four timber panels leave a genuine opening at ground level.
- for(const x of[92,100])box(x,1.0,62,4,2,.45,'screen',true,'garden-goal');box(96,2.2,62,4,.5,.45,'screen',true,'garden-goal');
- for(const x of[80,112]){box(x,.40,87,3,.8,1.2,'wood',true,'bench');box(x,1.4,91,.28,2.8,.28,'wood',true,'garden-rack');for(let i=0;i<3;i++){box(x+(i-1)*.45,1.3,91,.10,2.6,.10,'wood');box(x+(i-1)*.45+.22,.20,91,.50,.18,.18,'wood');}}
+ for(const x of[92,100])box(x,1.0,62,4,2,.45,'screen',true,'garden-goal').replaced=true;box(96,2.2,62,4,.5,.45,'screen',true,'garden-goal').replaced=true;
+ for(const x of[80,112]){box(x,.40,87,3,.8,1.2,'wood',true,'bench').replaced=true;box(x,1.4,91,.28,2.8,.28,'wood',true,'garden-rack').replaced=true;for(let i=0;i<3;i++){box(x+(i-1)*.45,1.3,91,.10,2.6,.10,'wood').replaced=true;box(x+(i-1)*.45+.22,.20,91,.50,.18,.18,'wood').replaced=true;}}
  box(96,.24,90,.48,.48,.48,'ball',false,'garden-ball','ball','ball');
  targets.push({id:'garden-ball',title:'步打试球',x:96,z:92,kind:'garden'});
  // Pine/rock path and low flower beds have different silhouettes from the halls.

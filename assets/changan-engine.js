@@ -419,37 +419,52 @@ for(const [x,y,z] of silkLamps)if(y===4&&silkLamps.some(([a,b,c])=>a===x+6&&b===
    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)hoods.add(key(best[0]+dx,best[1]+dz)*512+ly+1);
   }
  }
- const crowns=new Map(),trunks=new Set(),foliage=['leaf','leaf2','pink'];
- for(const type of foliage)for(const q of data.meshes[type]){
+ const crowns=new Map(),trunks=new Set(),foliage=['leaf','leaf2','pink','willow'];
+ const inQujiangBoat=(x,y,z)=>y>=1&&y<=14&&(
+  (x>=102.5&&x<=114.5&&z>=125.5&&z<=140.5)||
+  (x>=179.5&&x<=192.5&&z>=114.5&&z<=134.5)||
+  (x>=146.5&&x<=165.5&&z>=122.5&&z<=135.5)||
+  (x>=139.5&&x<=154.5&&z>=148.5&&z<=160.5)
+ );
+ for(const type of foliage)for(const q of data.meshes[type]||[]){
   const [x,y,z]=center(q);if(y<3||y>18||Math.abs(x)>460||Math.abs(z)>340)continue;
   const k=key(Math.round(x),Math.round(z));crowns.set(k,type);
  }
- for(const [z,x,y,w,h,d] of data.meshes.wood){
-  if(d!==4||w!==1||y<1||y>3||h<2||h>8)continue;
-  if(Math.abs(x)>460||Math.abs(z)>340)continue;
+ const trunkCandidates=[];
+ for(const [p,u,v,w,h,d] of data.meshes.wood){
+  if(d===4&&w===1&&v>=1&&v<=4&&h>=2&&h<=9)trunkCandidates.push([u,p,v,h]);
+ }
+ for(const [p,u,v,w,h,d] of data.meshes.wood){
+  if(d===3&&w===1&&h===1&&p===1)trunkCandidates.push([u,v,1,5]);
+  else if((d===0||d===1||d===5)&&w===1&&v>=1&&v<=3&&h>=2&&h<=9)trunkCandidates.push([d<2?p:u,d<2?u:p,v,h]);
+ }
+ for(const [x,z,y,h] of trunkCandidates){
+  if(Math.abs(x)>460||Math.abs(z)>340||inQujiangBoat(x,4,z))continue;
   const k=key(x,z);if(trunks.has(k))continue;
-  let pink=0,n=0;
+  let pink=0,willow=0,n=0;
   for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
-   const c=crowns.get(key(x+dx,z+dz));if(c)n++;if(c==='pink')pink++;
+   const c=crowns.get(key(x+dx,z+dz));if(c)n++;if(c==='pink')pink++;if(c==='willow')willow++;
   }
-  if(n>=(y===1?14:18)){
+  if(n>=(y===1?11:13)){
    trunks.add(k);
    const isPink=pink>n*.35;
-   silkTrees.push({x,z,h:Math.max(3,h),baseY:y,pink:isPink});
+   silkTrees.push({x,z,h:Math.max(3,h),baseY:y<=2?1:y,pink:isPink,isWillow:willow>n*.25});
   }
  }
  // Legacy tall trees have two disconnected trunk segments above the ordinary
  // cutoff. Match their one-cell crown cap before removing the entire stem.
  const tallStems=new Set();
  for(const [p,x,z,w,h,d] of data.meshes.wood){
-  if(d===2&&w===1&&h===1&&p===12&&trunks.has(key(x,z)))tallStems.add(key(x,z));
+  if(d===2&&w===1&&h===1&&(p===12||p===15)&&trunks.has(key(x,z)))tallStems.add(key(x,z));
  }
  data.meshes.wood=data.meshes.wood.filter(q=>{
-  const [x,y,z]=center(q),k=key(x,z);
-  return !trunks.has(k)||y>(tallStems.has(k)?12:9)||q[3]>1;
+  const [x,y,z]=center(q),k=key(Math.round(x),Math.round(z)),d=q[5];
+  if(!trunks.has(k))return true;
+  if((d===2||d===3)?(q[3]>1||q[4]>1):q[3]>1)return true;
+  return y>(tallStems.has(k)?15:12);
  });
- for(const type of foliage)data.meshes[type]=data.meshes[type].filter(q=>{
-  const[x,y,z]=center(q);return y>18||Math.abs(x)>464||Math.abs(z)>344||!silkTrees.some(p=>Math.hypot(p.x-x,p.z-z)<5.7);
+ for(const type of foliage)data.meshes[type]=(data.meshes[type]||[]).filter(q=>{
+  const[x,y,z]=center(q);return y>18||Math.abs(x)>464||Math.abs(z)>344||!silkTrees.some(p=>Math.hypot(p.x-x,p.z-z)<6.2);
  });
  // Resolve the final painted ground layer, including islands repainted over water.
  const groundAt=new Uint8Array(data.width*data.depth);
@@ -460,7 +475,7 @@ for(const [x,y,z] of silkLamps)if(y===4&&silkLamps.some(([a,b,c])=>a===x+6&&b===
  }
  for(const tree of silkTrees){
   tree.wet=!!groundAt[cell(tree.x,tree.z)];
-  const nearWater=tree.wet||Math.abs(tree.z-188)<24||(tree.x>120&&tree.x<190&&tree.z>85&&tree.z<145)||tree.z>220;
+  const nearWater=tree.isWillow||tree.wet||Math.abs(tree.z-188)<24||(tree.x>120&&tree.x<190&&tree.z>85&&tree.z<145)||tree.z>220;
   tree.species=tree.pink?'plum':nearWater?'willow':hash(tree.x,31,tree.z)<.22?'ginkgo':'scholar';
  }
  // Retain the two fence lines and open field ends in the same positions.
@@ -468,10 +483,17 @@ for(const [x,y,z] of silkLamps)if(y===4&&silkLamps.some(([a,b,c])=>a===x+6&&b===
   const [x,y,z]=center(q);
   return y>3||!farmPlots.some(([l,a,r,b])=>x>=l&&x<=r&&(type==='crop'?z>=a&&z<=b:z===a||z===b));
  });
+ const inQujiangParapet=(x,y,z)=>y>=2&&(
+  (Math.abs(Math.abs(x-158)-3)<=.6&&z>=101&&z<=121)||
+  (Math.abs(Math.abs(z-145)-3)<=.6&&x>=135&&x<=159)||
+  (Math.abs(Math.abs(z-109)-3)<=.6&&x>=107&&x<=127)
+ );
  const reject=(type,q)=>{
   const [x,y,z]=center(q);
+  if(type==='wood'||type==='cloth')return inQujiangBoat(x,y,z);
+  if(inQujiangBoat(x,y,z)&&['dark','red','tileWarm','ridge','lantern','light'].includes(type))return true;
   if(type==='light'&&Math.hypot(x+149,z+111)<=3&&y>=64)return true;
-  if(type==='stone'||type==='white')return Math.abs(Math.abs(x)-3)<=.6&&z>=179&&z<=190&&y>=3;
+  if(type==='stone'||type==='white')return (Math.abs(Math.abs(x)-3)<=.6&&z>=179&&z<=190&&y>=3)||inQujiangParapet(x,y,z);
   if(type==='dark'&&q[3]>=3&&Math.abs(x)>215&&y===field.get(key(Math.round(x),Math.round(z)))+2)return true;
   if(data.types[type][1]==='屋顶')return shell(x,y,z);
   if(type==='cap'||type==='dark'||type==='red'){
@@ -481,7 +503,7 @@ for(const [x,y,z] of silkLamps)if(y===4&&silkLamps.some(([a,b,c])=>a===x+6&&b===
   }
   return lights.has(key(Math.round(x),Math.round(z))*512+Math.round(y));
  };
- for(const t of Object.keys(data.meshes))if(data.types[t][1]==='屋顶'||['lantern','light','dark','cap','red','stone','white'].includes(t))data.meshes[t]=data.meshes[t].filter(q=>!reject(t,q));
+ for(const t of Object.keys(data.meshes))if(data.types[t][1]==='屋顶'||['lantern','light','dark','cap','red','stone','white','wood','cloth'].includes(t))data.meshes[t]=data.meshes[t].filter(q=>!reject(t,q));
  cityCraftPlan.patches=cityCraftPlan.patches.filter(p=>!shell(p.x,p.sourceY,p.z));
  cityCraftPlan.ribs=cityCraftPlan.ribs.filter(p=>!shell(p.a[0],p.a[1]-.57,p.a[2]));
  cityCraftPlan.parts=cityCraftPlan.parts.filter(p=>p.kind==='window');
@@ -4331,31 +4353,87 @@ function syncSilhouettes(){
  box(.48,1.765,.11,.467,1.117,.143,'#57332b');
  for(const h of [1.208,2.317])box(.48,h,.12,.531,.063,.137,copper);
  paperLamp(1.17,2.246,0,.292,1);
- // The old bridge's collision steps stay intact; a continuous arched fascia,
- // handrail and stone balusters follow the corresponding treads without coplanar Z-fighting.
- local(158,111);batch('quay');
- for(const side of [-1,1]){
-  const X=side*3.56;
-  const arc=t=>2.19+3.79*Math.cos(t*pi*.5),pt=(t,h,dx=0)=>[X+side*dx,arc(t)+h,10*t];
-  for(let j=0;j<40;j++){
-   const t=j/20-1,n=t+.05;
-   const shade=.86+.08*Math.sin(j*1.7);
-   quad(pt(t,-1.84),pt(n,-1.84),pt(n,.58),pt(t,.58),'#7a7b84',.58*shade,1.02*shade);
-   // Offset the carved arch voussoir ring outward by 0.06 to prevent Z-fighting with the spandrel wall.
-   quad(pt(t,-1.86,.06),pt(n,-1.86,.06),pt(n,-1.44,.06),pt(t,-1.44,.06),j%2?'#c6b9a2':'#b5a891',.76,1.12);
-   beam(pt(t,-1.43,.08),pt(n,-1.43,.08),.11,.09,copper);
-   for(const h of [.42,.98,1.76])beam(pt(t,h),pt(n,h),h===.42?.44:.24,h===.42?.28:.15,h===1.76?'#d4c6a8':h===.98?red:'#988c7b');
-   if(j%2===0){
-    const m=t+.025;
-    beam(pt(m,.52),pt(m,1.66),.085,.085,'#afa18b');
-   }
-   if(j%4===0){
-    turn(X,10*t,[[arc(t)+.35,.217],[arc(t)+1.811,.174,'#b5a68e'],[arc(t)+1.91,.242,copper],[arc(t)+2.086,.173,'#edd4a0'],[arc(t)+2.211,.01,'#ada48d']],8);
-    if(j===20){
-     turn(X,10*t,[[arc(t)+2.08,.18],[arc(t)+2.22,.28,dark],[arc(t)+2.3,.24,gold],[arc(t)+2.82,.24,'#ffba56',2.3],[arc(t)+2.94,.38,ink],[arc(t)+3.18,0,gold]],8);
+ // All three Qujiang stone arch bridges keep their original walkable steps intact;
+ // continuous arched stone fascias, carved voussoirs, balustrades and crown lanterns replace raw parapets.
+ stats.qujiangBridges=3;
+ for(const [bx,bz,ba,halfSpan,rise] of [[158,111,0,10,3.79],[147,145,pi/2,12,3.85],[117,109,pi/2,10,3.75]]){
+  local(bx,bz,ba);batch('quay');
+  for(const side of [-1,1]){
+   const X=side*3.56;
+   const arc=t=>2.19+rise*Math.cos(t*pi*.5),pt=(t,h,dx=0)=>[X+side*dx,arc(t)+h,halfSpan*t];
+   for(let j=0;j<40;j++){
+    const t=j/20-1,n=t+.05;
+    const shade=.86+.08*Math.sin(j*1.7);
+    quad(pt(t,-1.84),pt(n,-1.84),pt(n,.58),pt(t,.58),'#7a7b84',.58*shade,1.02*shade);
+    quad(pt(t,-1.86,.06),pt(n,-1.86,.06),pt(n,-1.44,.06),pt(t,-1.44,.06),j%2?'#c6b9a2':'#b5a891',.76,1.12);
+    beam(pt(t,-1.43,.08),pt(n,-1.43,.08),.11,.09,copper);
+    for(const h of [.42,.98,1.76])beam(pt(t,h),pt(n,h),h===.42?.44:.24,h===.42?.28:.15,h===1.76?'#d4c6a8':h===.98?red:'#988c7b');
+    if(j%2===0){
+     const m=t+.025;
+     beam(pt(m,.52),pt(m,1.66),.085,.085,'#afa18b');
+    }
+    if(j%4===0){
+     turn(X,halfSpan*t,[[arc(t)+.35,.217],[arc(t)+1.811,.174,'#b5a68e'],[arc(t)+1.91,.242,copper],[arc(t)+2.086,.173,'#edd4a0'],[arc(t)+2.211,.01,'#ada48d']],8);
+     if(j===20){
+      turn(X,halfSpan*t,[[arc(t)+2.08,.18],[arc(t)+2.22,.28,dark],[arc(t)+2.3,.24,gold],[arc(t)+2.82,.24,'#ffba56',2.3],[arc(t)+2.94,.38,ink],[arc(t)+3.18,0,gold]],8);
+     }
     }
    }
   }
+ }
+ // Four sculpted Tang painted pleasure barges (曲江停泊画舫) replacing the four blocky voxel sailboats.
+ stats.pleasureBoats=4;
+ for(const [bx,bz,ba,len,sailYaw] of [[108.5,133,0,6.4,.22],[185.5,124.5,pi,7.2,-.24],[156,129,pi/2,6.8,.18],[147,154.5,-pi/2,6.0,-.2]]){
+  local(bx,bz,ba);batch('quay');
+  const plank=(z,t)=>{const a=Math.abs(z/len),w=2.15-1.32*a**2.8;return [w*(.70+.30*t),.38+1.26*t+.68*a**3.6,z];};
+  for(const s of [-1,1]){
+   const edge=(z,t)=>{const p=plank(z,t);p[0]*=s;return p;};
+   for(let j=0;j<24;j++){
+    const z0=-len+j*(2*len/24),z1=z0+2*len/24;
+    for(let k=0;k<4;k++){
+     const u=k/4,v=u+.25;
+     quad(edge(z0,u),edge(z1,u),edge(z1,v),edge(z0,v),['#2e1d22','#532c22','#7c422c','#9c4f2e'][k],.62,1);
+    }
+    beam(edge(z0,1),edge(z1,1),.13,.10,gold);
+    const deck=(z,t)=>[t*edge(z,.82)[0],edge(z,.82)[1],z];
+    quad(deck(z0,0),deck(z0,1),deck(z1,1),deck(z1,0),j%2?'#8c4f33':'#77432a');
+   }
+   const end=s*len;
+   quad(edge(end,0),edge(end,1),[-edge(end,1)[0],edge(end,1)[1],end],[-edge(end,0)[0],edge(end,0)[1],end],'#6e3523');
+   box(0,plank(end,1)[1],end,1.72,.14,.18,gold);
+   // Carved lattice cabin walls & warm glowing paper windows.
+   for(const cz of [-1.6,0,1.6]){
+    box(s*1.58,2.35,cz,.14,1.68,.14,red);
+    box(s*1.52,2.38,cz*.62,.08,1.18,1.35,'#ffb25a',1.42);
+    for(let k=-1;k<=1;k++)box(s*1.58,2.38,cz*.62+k*.34,.06,1.20,.045,dark);
+   }
+   for(const h of [1.65,3.12])box(s*1.59,h,0,.18,.12,len*1.08,copper);
+  }
+  // Curved upturned Tang pleasure-barge canopy roof.
+  const cabL=len*.56,rPt=(t,z)=>[1.96*Math.sin(t),3.18+1.38*Math.cos(t),z];
+  for(let j=0;j<18;j++){
+   const a=pi*(j/18-.5),b=a+pi/18;
+   quad(rPt(a,-cabL),rPt(b,-cabL),rPt(b,cabL),rPt(a,cabL),j%2?'#365359':'#406066');
+   for(const z of [-cabL,0,cabL])beam(rPt(a,z),rPt(b,z),.09,.10,z?gold:copper);
+  }
+  // Tapered timber mast, ribbed battened Tang silk lugsail (半收风帆) & bow lantern.
+  turn(0,1.1,[[1.4,.14],[8.6,.075,'#5e3726'],[8.95,0,gold]],10);
+  const cs=Math.cos(sailYaw),sn=Math.sin(sailYaw);
+  const sPt=(u,v)=>{
+   const sx=(u-.5)*3.1,billow=.36*Math.sin(u*pi)*Math.sin(v*pi);
+   return [sx*cs-billow*sn,4.55+v*3.65,1.1+sx*sn+billow*cs];
+  };
+  for(let v=0;v<6;v++){
+   const v0=v/6,v1=(v+1)/6;
+   for(let u=0;u<6;u++){
+    const u0=u/6,u1=(u+1)/6;
+    quad(sPt(u0,v0),sPt(u1,v0),sPt(u1,v1),sPt(u0,v1),(u+v)%2?'#d6b27c':'#c69e66',.86,1.06);
+   }
+   beam(sPt(0,v0),sPt(1,v0),.045,.045,'#7a492c');
+  }
+  beam(sPt(0,1),sPt(1,1),.06,.06,copper);
+  paperLamp(0,2.75,len-.55,.28,1);
+  nightLights.push([bx,2.6,bz,.35]);
  }
  // A handful of light boats, with folded paper sides, sit on open water.
  for(const [x,z,a] of [[149,103,.35],[152,104,1.17],[150,106,-.66],[146,109,.23],[153,112,-.93],[141,114,.9],[150,118,.3],[145,120,.68]]){
@@ -4379,10 +4457,10 @@ function syncSilhouettes(){
    turn(j*width*.345,-2,[[bottom-2,r*1.48],[bottom+span*.38,r*1.14,'#213641'],[top-3,r,'#344c58'],[top+.4,r*.93,'#37535a'],[top+.47,0,'#486859']],8,.84,.13);
   }
   for(const side of [-1,1])for(let j=0;j<3;j++){
-   const u=side*(width*.5+1.9+j*1.68),v=1-j*1.23;
-   const h=top+.5-(j===0?0:span*(.16+.2*hash(x,j,side)));
-   const r=1.5+hash(z,j,side);
-   turn(u,v,[[bottom-4,r*1.6],[bottom+.23*span,r*1.28,'#243a48'],[bottom+(h-bottom)*.62,r,'#304959'],[h-1.2,r*.89,'#3c5864'],[h-.21,r,'#526c70'],[h,r*.77,'#4c715f'],[h+.21,0,'#678068']],7,1.44,.23);
+   const u=side*(width*.5+1.85+j*1.72),v=.8-j*1.35;
+   const h=top+.35-(j===0?0:span*(.18+.22*hash(x,j,side)));
+   const r=1.55+hash(z,j,side)*.95;
+   turn(u,v,[[bottom-4,r*1.68],[bottom+.22*span,r*1.34,'#182c3a'],[bottom+(h-bottom)*.56,r*1.06,'#223a48'],[h-3.4,r*.82,'#2c4855'],[h-1.1,r*.54,'#325358'],[h+.15,0,'#456958']],7,1.38,.29);
   }
  }
  // Rough ledges break the straight outlines of the old reservoir banks.
@@ -4925,7 +5003,98 @@ function syncSilhouettes(){
   }
  }
  dress(-5.89,152.92,-.29,'keeper',null,18);
- for(const n of window.CHANGAN_TOWN_CATALOG.people.filter(n=>n.world==='city'))dress(n.point[0],n.point[1],pi/2,n.profile,null,stats.figures);
+ for(const n of window.CHANGAN_TOWN_CATALOG.people.filter(n=>n.world==='city')){
+  dress(n.point[0],n.point[1],pi/2,n.profile,null,stats.figures);
+  // Sculpted Tang lacquer worktable & bespoke artisan tools replacing blocky town cubes (tabletop at y0+0.73).
+  local(n.point[0]-1.15,n.point[1],0);batch('wares');
+  const y0=walkMap.groundY,top=y0+.73;
+  box(0,top-.045,0,.86,.09,1.14,'#6b3726');
+  box(0,top-.005,0,.76,.02,1.04,'#2d4d4b');
+  for(const s of [-1,1]){
+   box(0,top-.01,.525*s,.78,.02,.024,gold);
+   box(.385*s,top-.01,0,.024,.02,1.04,gold);
+   box(0,top-.13,.45*s,.74,.08,.07,red);
+   box(.34*s,top-.13,0,.07,.08,.90,red);
+   box(0,y0+.20,.45*s,.72,.055,.055,'#532c20');
+  }
+  for(const sx of [-.34,.34])for(const sz of [-.45,.45])turn(sx,sz,[[y0,.065],[y0+.08,.072,copper],[top-.09,.052,'#583124']],8);
+  if(n.prop==='saddle'){
+   // Timber saddle trestle, brocade pad, high-cantle Tang saddle & hanging gilded stirrups.
+   for(const sz of [-.32,.32])beam([-.22,top,sz],[0,top+.22,sz],.06,.06,'#5a3122'),beam([.22,top,sz],[0,top+.22,sz],.06,.06,'#5a3122');
+   beam([0,top+.22,-.35],[0,top+.22,.35],.08,.08,copper);
+   for(const sx of [-1,1]){
+    quad([sx*.05,top+.24,-.32],[sx*.05,top+.24,.32],[sx*.31,top+.03,.29],[sx*.31,top+.03,-.29],teal,1.05);
+    beam([sx*.31,top+.03,-.29],[sx*.31,top+.03,.29],.03,.03,gold);
+    beam([sx*.18,top+.18,-.02],[sx*.28,top-.06,-.02],.028,.032,'#4a2f22');
+    turn(sx*.29,-.02,[[top-.16,.062],[top-.13,.068,gold],[top-.06,.05,copper],[top-.04,0,gold]],8,.45);
+   }
+   box(0,top+.27,0,.38,.08,.52,'#4c2d21');
+   box(0,top+.31,0,.32,.04,.44,red);
+   for(const sz of [-.23,.23]){box(0,top+.37,sz,.34,.15,.07,'#4c2d21');box(0,top+.45,sz,.35,.03,.08,gold);}
+  }else if(n.prop==='parcel'){
+   // Cloth-wrapped courier parcels tied with cross-cords, vermilion wax seal & bamboo post tallies.
+   for(let i=0;i<2;i++){
+    const py=top+.075+i*.14,w=.46-i*.06,d=.58-i*.07,col=i?'#dfd0ad':'#395d59';
+    box(-.03,py,-.06,w,.135,d,col);
+    box(-.03,py,-.06,w+.016,.142,.045,red);
+    box(-.03,py,-.06,.045,.142,d+.016,gold);
+   }
+   box(-.03,top+.29,-.06,.09,.025,.09,red);
+   for(let j=0;j<3;j++)box(.18,top+.025+j*.02,.34,.26,.016,.065,j%2?'#d6b070':'#b38348');
+  }else if(n.prop==='book'){
+   // Stacked thread-bound books, open manuscript leaf, inkstone & brush rest.
+   for(let i=0;i<3;i++){
+    const h=top+.035+i*.068,c=[ink,teal,'#7d392b'][i];
+    box(-.05,h,-.14,.38,.055,.50,'#ead7ac');
+    box(-.05,h+.025,-.14,.395,.014,.515,c);
+    box(-.24,h,-.14,.025,.06,.51,gold);
+   }
+   box(.08,top+.02,.28,.34,.028,.36,'#f3e2ba');
+   turn(.24,-.32,[[top,.058],[top+.035,.068,ink],[top+.05,.055,dark]],12,.75);
+   beam([.12,top+.04,.32],[.31,top+.07,.22],.022,.022,copper);
+  }else if(n.prop==='tea'){
+   // Carved tea tray, celadon ewer & six warming cups arranged 2 + 3 + 1.
+   turn(.16,-.22,[[top,.09],[top+.03,.11,gold],[top+.13,.17,teal],[top+.23,.15,'#7eb0a5'],[top+.29,.08,gold],[top+.33,0,teal]],14);
+   beam([.16,top+.14,-.11],[.16,top+.24,-.01],.045,.045,'#7eb0a5');
+   for(const [cx,cz] of [[-.18,-.31],[-.18,-.15],[-.02,.04],[-.18,.04],[.14,.04],[.06,.30]]){
+    turn(cx,cz,[[top,.038],[top+.065,.062,'#a9cbb9'],[top+.078,.066,gold],[top+.065,.052,'#e5c88f']],10);
+   }
+  }else if(n.prop==='lamp'){
+   // Hexagonal three-vane wind-shielded lantern & brass lamp-trimmer tallies.
+   turn(-.04,-.06,[[top,.17],[top+.05,.19,dark],[top+.09,.18,gold],[top+.45,.19,'#ffba56',2.1],[top+.50,.21,red],[top+.58,.15,ink],[top+.65,0,gold]],8);
+   for(let j=0;j<6;j++){
+    const a=j*tau/6;
+    beam([-.04+Math.cos(a)*.19,top+.08,-.06+Math.sin(a)*.19],[-.04+Math.cos(a)*.19,top+.49,-.06+Math.sin(a)*.19],.024,.024,j%2?copper:red);
+   }
+   for(let j=0;j<3;j++)box(.22,top+.02,.24+j*.08,.24,.022,.05,j%2?gold:copper);
+  }else if(n.prop==='plant'){
+   // Celadon bonsai planter with pine & blossom shoots, bamboo pot & wooden watering ladle.
+   turn(-.08,-.12,[[top,.15],[top+.04,.18,copper],[top+.19,.23,teal],[top+.22,.24,gold]],12);
+   for(let j=0;j<6;j++){
+    const a=j*tau/6,tx=-.08+Math.cos(a)*.15,tz=-.12+Math.sin(a)*.15,ty=top+.38+(j%2)*.09;
+    beam([-.08,top+.20,-.12],[tx,ty,tz],.035,.035,'#4d3629');
+    turn(tx,tz,[[ty-.04,0],[ty+.02,.09,j%3?'#3b7859':'#e39698'],[ty+.08,0,'#6da375']],7);
+   }
+   turn(.16,.26,[[top,.08],[top+.12,.10,'#7b5236'],[top+.14,.11,copper]],10);
+   beam([.16,top+.13,.26],[.29,top+.22,.42],.032,.032,'#9c6c44');
+  }else if(n.prop==='rope'){
+   // Three coiled hemp mooring hawsers with bronze ring buckles & wooden netting shuttle.
+   for(const [cx,cz,r] of [[-.10,-.24,.17],[.12,.04,.15],[-.08,.28,.16]]){
+    for(let k=0;k<3;k++)turn(cx,cz,[[top+k*.034,r-.01*k],[top+.03+k*.034,r-.01*k,k%2?'#b98b4e':'#d6ab69']],14);
+    turn(cx+r*.7,cz,[[top+.08,.045],[top+.11,.05,gold],[top+.13,0,copper]],8,.45);
+   }
+   beam([.24,top+.03,-.30],[.24,top+.03,.06],.055,.028,'#6c3c28');
+  }else if(n.prop==='cloth'){
+   // Three rolled & folded bolts of Tang brocade silk with carved wooden weaving shuttle.
+   for(let i=0;i<3;i++){
+    const c=['#9c392d','#2d6863','#c99345'][i],z=-.22+i*.22;
+    turn(0,z,[[top,.07],[top+.08,.085,c],[top+.15,.07,c]],12,1.8);
+    box(0,top+.08,z,.52,.13,.15,c);
+    box(0,top+.08,z,.07,.14,.16,gold);
+   }
+   beam([-.22,top+.17,.02],[.22,top+.17,.14],.055,.035,'#734029');
+  }
+ }
  // Moon Bridge: copy the surveyed deck heights without changing its support map.
 
  stats.bridgePosts=0;

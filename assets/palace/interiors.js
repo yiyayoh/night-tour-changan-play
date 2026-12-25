@@ -352,6 +352,233 @@ function artisans(THREE,world,townPeople,groundAt){
   }
  }
 
+ // 7. Taiji Hall (太极殿) grand upper double-eave hipped roof (重檐庑殿上层), gilded chiwei, marble terrace balustrades & forecourt bronze cranes/censers.
+ {
+  const A=27.8,B=13.8,R=A-B*.86,baseY=17.4,topY=23.3,lift=1.55,steps=5;
+  // Upper clerestory drum & warm lattice windows above the lower roof slope (well behind & above the y=11.15 plaque).
+  local(0,125,0);
+  box(0,16.4,0,48.6,2.1,21.2,'#522d28');
+  for(const s of [-1,1]){
+   box(0,15.55,s*10.75,49.4,.26,.48,teal);
+   box(0,17.32,s*10.85,49.8,.28,.54,red);
+   box(0,17.50,s*10.92,50.2,.11,.58,gold);
+   for(let j=-22;j<=22;j+=4){
+    box(j,16.45,s*10.68,2.6,1.18,.12,'#e2a35c',1.15);
+    for(let k=-1;k<=1;k++)box(j+k*.68,16.45,s*10.76,.08,1.20,.08,dark);
+    box(j+2,17.12,s*11.05,.56,.32,.64,copper);
+   }
+  }
+  // Four swept hipped slopes with outward/upward normals for MeshLambertMaterial.
+  for(let face=0;face<4;face++){
+   const end=face>=2,L=end?B:A;
+   local(0,125,face===0?0:face===1?pi:face===2?pi/2:-pi/2);
+   const pt=(u,t,dy=0)=>{
+    const corner=Math.pow(Math.abs(u),3.6);
+    const y=mix(topY,baseY,1-Math.pow(1-t,1.52))+lift*corner*(.22+.78*t)+dy;
+    return end?[u*B*t,y,mix(R,A,t)]:[u*mix(R,A,t),y,B*t];
+   };
+   const cols=Math.ceil(L*1.3)*2;
+   for(let i=0;i<cols;i++){
+    const u=i*2/cols-1,v=(i+1)*2/cols-1,k=(i%2?.86:1.08)*(end?.92:1);
+    for(let j=0;j<steps;j++){
+     const a=j/steps,b=(j+1)/steps;
+     quad(pt(u,a),pt(u,b),pt(v,b),pt(v,a),'#3b5563',k*(1.12-a*.28),k*(.92-b*.24));
+    }
+    quad(pt(u,1),pt(u,1,-.26),pt(v,1,-.26),pt(v,1),ink,.95);
+    quad(pt(u,1,-.25),pt(u,1,-.38),pt(v,1,-.38),pt(v,1,-.25),gold,.95);
+   }
+   if(!end)for(const side of [-1,1]){
+    for(let j=0;j<steps;j++)beam(pt(side,j/steps,.14),pt(side,(j+1)/steps,.14),.34,.30,'#4f626e');
+    const tip=pt(side,1,.14),up=[tip[0]+side*.52,tip[1]+.42,tip[2]+.42];
+    beam(tip,up,.30,.32,ink);beam(up,[up[0]+side*.22,up[1]+.58,up[2]+.16],.20,.20,gold);
+   }
+  }
+  local(0,125,0);
+  const ry=topY+lift*.22;
+  box(0,ry+.18,0,2*R+.5,.38,.52,'#4e606b');
+  box(0,ry+.41,0,2*R+.6,.12,.34,gold);
+  // Twin monumental gilded Tang Chiwei (鎏金鸱尾) crowning the main ridge.
+  for(const s of [-1,1]){
+   const p=[s*(R-.5),ry+.22,0],q=[s*(R+.45),ry+.72,0],r=[s*(R+.72),ry+1.68,0];
+   beam(p,q,.54,.46,'#465661');beam(q,r,.44,.38,gold);
+   beam(r,[r[0]-s*.52,ry+1.96,0],.28,.20,gold);
+  }
+  // Carved white-stone terrace balustrades around Taiji Hall platform (leaving central 8-unit stairs open).
+  for(const sz of [-1,1]){
+   const z=sz*17.86;
+   for(const s of [-1,1]){
+    const x0=4.5,x1=33.8,len=x1-x0,mx=s*(x0+len/2);
+    box(mx,1.8+.46,z,len,.11,.18,'#aba596');
+    box(mx,1.8+.92,z,len,.13,.20,'#c8c0ae');
+    box(mx,1.8+1.01,z,len,.04,.22,gold);
+    for(let px=x0+.6;px<x1;px+=1.45)box(s*px,1.8+.52,z,.09,.78,.10,'#bdb5a3');
+    for(let px=x0;px<=x1;px+=5.8){
+     box(s*px,1.8+.56,z,.26,1.12,.26,'#b5ad9c');
+     turn(s*px,z,[[2.92,.18],[3.04,.20,copper],[3.18,.14,'#efe0b9'],[3.32,0,gold]],8);
+    }
+   }
+  }
+  for(const sx of [-1,1]){
+   const x=sx*33.86;
+   box(x,1.8+.46,0,.18,.11,35.6,'#aba596');
+   box(x,1.8+.92,0,.20,.13,35.6,'#c8c0ae');
+   for(let pz=-17.2;pz<=17.2;pz+=1.6)box(x,1.8+.52,pz,.10,.78,.09,'#bdb5a3');
+   for(let pz=-17.8;pz<=17.8;pz+=5.9){
+    box(x,1.8+.56,pz,.26,1.12,.26,'#b5ad9c');
+    turn(x,pz,[[2.92,.18],[3.04,.20,copper],[3.18,.14,'#efe0b9'],[3.32,0,gold]],8);
+   }
+  }
+  // Twin gilded bronze cranes (鎏金仙鹤) & tripod censers (三足香鼎) flanking the forecourt stairs.
+  for(const s of [-1,1]){
+   local(s*7.6,146.4,0);
+   box(0,.34,0,1.24,.68,1.24,'#7a807d');box(0,.72,0,1.34,.10,1.34,'#aca697');
+   for(const lx of [-.11,.11])beam([lx,.77,0],[lx,1.52,-.04],.05,.05,copper);
+   turn(0,-.06,[[1.44,.08],[1.62,.26,gold],[1.84,.24,'#e8be6b'],[1.98,.08,gold]],12,1.45);
+   beam([0,1.86,.16],[0,2.48,.28],.09,.10,gold);
+   beam([0,2.46,.27],[0,2.56,.52],.055,.055,copper);
+   turn(0,.28,[[2.44,.07],[2.54,.09,red],[2.58,0,gold]],8);
+   local(s*12.4,146.4,0);
+   box(0,.28,0,1.56,.56,1.56,'#767d7a');
+   for(let k=0;k<3;k++){const a=k*tau/3;beam([Math.cos(a)*.46,.56,Math.sin(a)*.46],[Math.cos(a)*.34,1.18,Math.sin(a)*.34],.15,.15,copper);}
+   turn(0,0,[[1.08,.36],[1.26,.64,copper],[1.62,.68,gold],[1.74,.56,copper],[1.84,.62,gold],[2.16,.24,gold],[2.38,0,gold]],14);
+  }
+ }
+
+ // 8. Sculpted Taiji Hall imperial throne dais (须弥座御榻、龙纹凭几与宫灯烛台), Liangyi seats, 5 evidence desks, Empress silk stand & ballcourt goal.
+ {
+  // Taiji Hall Sumeru dais fascia (preserving paved stone tiles at y=2.408).
+  local(0,116,0);
+  box(0,1.90,0,10.16,.20,5.16,'#6e685f');
+  box(0,2.08,0,9.86,.22,4.86,'#4d2a22');
+  box(0,2.29,0,10.12,.21,5.12,'#7c412d');
+  box(0,2.385,0,10.22,.03,5.22,gold);
+  for(let px=-4.5;px<=4.5;px+=1.5)for(const sz of [-2.46,2.46])box(px,2.08,sz,.14,.22,.12,gold);
+  // Low carved perimeter rail along back & sides of the dais.
+  box(0,2.68,-2.42,9.9,.09,.12,red);box(0,2.74,-2.42,9.94,.04,.14,gold);
+  for(const sx of [-4.92,4.92]){
+   box(sx,2.68,-.35,.12,.09,4.2,red);box(sx,2.74,-.35,.14,.04,4.24,gold);
+   for(const pz of [-2.42,-.35,1.72])turn(sx,pz,[[2.40,.11],[2.80,.09,red],[2.90,.12,gold],[2.98,0,gold]],8);
+  }
+  // Imperial brocade carpet, carved Tang couch-throne (御榻), curved gilded armrest (凭几) & twin palace candlestands.
+  box(0,2.418,-.2,4.4,.018,3.2,'#8c3125');
+  box(0,2.428,-.2,4.1,.012,2.9,'#b88b44');
+  local(0,115,0);
+  box(0,2.52,0,3.24,.20,1.92,'#4f2720');
+  box(0,2.80,0,3.06,.38,1.76,'#7a3126');
+  box(0,3.01,0,3.16,.07,1.86,gold);
+  box(0,3.06,.04,2.86,.08,1.58,'#c89643');
+  // Three-panel carved gilded lattice throne screenback.
+  for(const [bx,bw,bh] of [[0,1.42,1.26],[-1.12,.86,1.04],[1.12,.86,1.04]]){
+   box(bx,3.04+bh/2,-.82,bw,bh,.12,'#4d251f');
+   box(bx,3.04+bh/2,-.75,bw-.16,bh-.18,.05,'#b8893c');
+   box(bx,3.04+bh+.04,-.82,bw+.10,.09,.16,gold);
+  }
+  // Curved dragon-gold Pingji armrest (凭几) on the couch.
+  beam([-.68,3.34,.36],[.68,3.34,.36],.14,.10,gold);
+  for(const sx of [-.56,0,.56])turn(sx,.36,[[3.08,.05],[3.30,.035,copper]],8);
+  // Twin tall gilded palace candlestands flanking the throne.
+  for(const sx of [-3.65,3.65]){
+   turn(sx,.2,[[2.41,.34],[2.52,.30,copper],[2.65,.14,gold],[3.85,.08,red],[3.96,.26,gold],[4.05,.22,copper],[4.42,.18,'#ffbe5c',1.9],[4.54,.24,red],[4.68,0,gold]],12);
+  }
+
+  // Two carved official seats in Liangyi Hall.
+  for(const sx of [-10,10]){
+   local(sx,-48,0);
+   const y0=.36;
+   box(0,y0+.42,0,2.24,.16,1.32,wood);
+   box(0,y0+.54,0,2.08,.10,1.18,red);
+   box(0,y0+.59,0,2.12,.03,1.22,gold);
+   for(const lx of [-.96,.96])for(const lz of [-.52,.52])turn(lx,lz,[[y0,.08],[y0+.36,.065,wood]],8);
+   box(0,y0+1.06,-.58,2.18,1.02,.12,wood);
+   box(0,y0+1.06,-.51,1.92,.80,.05,'#8e3629');
+   box(0,y0+1.58,-.58,2.26,.08,.16,gold);
+  }
+
+  // Five carved Tang evidence desks with scrolls, inkstones & brush rests (leaving echo zones at [-5,-41] and [5,-41] clear).
+  for(const [dx,dz,hasEcho] of [[-31,11,false],[-24,10,false],[25,1,false],[-5,-41,true],[5,-41,true]]){
+   local(dx,dz,0);
+   const y0=.36,top=y0+1.015;
+   box(0,top-.07,0,3.18,.14,1.78,'#563024');
+   box(0,top-.01,0,3.02,.03,1.62,'#344d4b');
+   for(const s of [-1,1]){
+    box(0,top-.015,s*.83,3.06,.028,.035,gold);
+    box(s*1.52,top-.015,0,.035,.028,1.64,gold);
+    box(s*1.22,y0+.48,0,.22,.92,1.42,wood);
+    box(s*1.22,y0+.10,0,.30,.16,1.54,copper);
+    box(0,top-.20,s*.72,2.46,.12,.09,red);
+   }
+   if(!hasEcho){
+    box(-.12,top+.022,.04,1.88,.03,1.08,paper);
+    for(const s of [-1,1])turn(-.12+s*.96,.04,[[top+.01,.045],[top+.05,.045,gold]],8,22);
+    for(let i=-2;i<=2;i++)box(-.12+i*.32,top+.042,.04,.045,.012,.72,ink);
+   }else{
+    box(-1.05,top+.022,.04,.66,.028,1.02,paper);
+   }
+   turn(1.16,-.42,[[top,.09],[top+.045,.105,ink],[top+.06,.085,dark]],12,.75);
+   turn(1.18,.36,[[top,.07],[top+.22,.085,teal],[top+.24,.095,gold]],10);
+   beam([1.18,top+.20,.36],[1.24,top+.44,.40],.025,.025,copper);
+  }
+
+  // Empress Zhangsun's carved rosewood garment stand & draped plain-sleeve silk robe (33, -2).
+  {
+   local(33,-2,0);
+   const y0=.36;
+   for(const sx of [-1.2,1.2]){
+    box(sx,y0+.08,0,.26,.14,.58,copper);
+    turn(sx,0,[[y0+.14,.09],[y0+1.66,.075,wood],[y0+1.76,.10,gold]],10);
+   }
+   box(0,y0+1.62,0,2.92,.11,.14,wood);
+   box(0,y0+1.70,0,3.12,.06,.16,gold);
+   box(0,y0+1.32,0,2.44,.07,.09,red);
+   // Draped pleated pale-silk garment with plain mended cuffs.
+   for(let i=-3;i<=3;i++){
+    const px=i*.24,fold=(i%2?.025:-.025);
+    box(px,y0+1.02,fold,.23,1.16,.11,i%2?'#c7cbb6':'#dce0cc');
+   }
+   for(const sx of [-.86,.86])box(sx,y0+1.26,0,.24,.68,.13,'#aeb7a8');
+  }
+
+  // Palace ballcourt carved Tang polo goal screen (z=62, x=96) & crescent mallet racks (x=80, 112).
+  {
+   local(96,62,0);
+   for(const sx of [-6.5,6.5]){
+    turn(sx,0,[[0,.52],[.32,.46,'#7c827e'],[.44,.38,copper],[3.18,.32,red],[3.32,.40,gold]],12);
+   }
+   box(0,3.04,0,14.4,.44,.62,red);
+   box(0,3.30,0,14.9,.14,.74,gold);
+   box(0,3.46,0,15.3,.18,.84,'#3e5258');
+   // Framed side lattice screens leaving the central 4-unit ground scoring mouth [x=-2..2, y=0..1.95] completely open.
+   for(const sx of [-4,4]){
+    box(sx,1.04,0,3.92,1.98,.28,'#4f2b23');
+    box(sx,1.04,0,3.56,1.62,.34,'#8d3427');
+    for(const k of [-1,1]){
+     box(sx,1.04+k*.82,0,3.68,.08,.38,gold);
+     box(sx+k*1.78,1.04,0,.08,1.68,.38,gold);
+    }
+    turn(sx,0,[[.90,.36],[1.18,.36,gold]],12,.12);
+   }
+   box(0,2.32,0,4.1,.68,.34,'#4f2b23');
+   box(0,2.32,0,3.74,.44,.40,teal);
+   box(0,1.98,0,4.16,.09,.42,gold);
+  }
+  for(const rx of [80,112]){
+   local(rx,87,0);
+   box(0,.72,0,3.04,.12,1.18,wood);
+   box(0,.79,0,2.88,.03,1.02,'#8d3629');
+   for(const sx of [-1.25,1.25])for(const sz of [-.42,.42])turn(sx,sz,[[0,.08],[.66,.065,wood]],8);
+   local(rx,91,0);
+   box(0,.10,0,1.56,.16,.56,'#6e7572');
+   for(const sx of [-.62,.62])turn(sx,0,[[.16,.08],[2.68,.065,wood],[2.78,.09,gold]],8);
+   box(0,2.42,0,1.42,.10,.14,red);box(0,1.18,0,1.42,.08,.12,copper);
+   for(let i=-1;i<=1;i++){
+    const mx=i*.42;
+    beam([mx,.24,0],[mx,2.64,-.04],.065,.065,'#9c6c42');
+    beam([mx,.26,0],[mx+.22,.16,.18],.08,.12,copper);
+    beam([mx+.22,.16,.18],[mx+.36,.22,.28],.07,.10,gold);
+   }
+  }
+ }
+
  const g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));

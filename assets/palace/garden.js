@@ -6,7 +6,7 @@ const views=[['garden-pine','松石径',-111,-96,'松影隔开了墙与小径，
 function layout(){
  const boxes=[],targets=[],areas=[{id:'pond',title:'池苑 · 理水',x:-46,z:-125,w:42,d:66},{id:'ballcourt',title:'小毬场 · 步打',x:96,z:78,w:42,d:40},{id:'rockery',title:'松石径 · 寻景',x:-108,z:-96,w:34,d:31}],spawns={pond:{x:-24,z:-105,yaw:-Math.PI/2},ballcourt:{x:96,z:95,yaw:Math.PI},rockery:{x:-111,z:-92,yaw:Math.PI}};
  function box(x,y,z,w,h,d,color,solid=false,kind='garden-detail',shape='box',tag){const b={id:'g'+boxes.length,x,y,z,w,h,d,color,solid,kind,shape};if(tag)b.gardenTag=tag;boxes.push(b);return b;}
- function pine(x,z,scale=1){box(x,1.8*scale,z,.7*scale,3.6*scale,.7*scale,'wood',true,'tree');for(let i=0;i<3;i++)box(x+(i%2?.6:-.4)*scale,(3.4+i*.65)*scale,z,(5.8-i)*scale,.65*scale,(4.2-i*.5)*scale,'leaf');}
+ function pine(x,z,scale=1){const b=box(x,1.8*scale,z,.7*scale,3.6*scale,.7*scale,'wood',true,'tree');b.replaced=true;b.pineScale=scale;for(let i=0;i<3;i++)box(x+(i%2?.6:-.4)*scale,(3.4+i*.65)*scale,z,(5.8-i)*scale,.65*scale,(4.2-i*.5)*scale,'leaf').replaced=true;}
  // The pond occupies an unused rear precinct. Its bridge and coping have real collision.
  box(-46,.10,-126,30,.12,38,'water',false,'garden-water');
  for(const x of[-61.4,-30.6])box(x,.40,-126,.8,.8,39.8,'stone',true,'pond-edge');
@@ -14,8 +14,8 @@ function layout(){
  // East/west openings are filled by a low, traversable bridge deck, never a water reset.
  for(const b of boxes.slice(-4,-2)){b.d=17.5;b.z=-136.7;box(b.x,.40,-115.3,.8,.8,17.5,'stone',true,'pond-edge');}
  box(-46,.12,-126,34,.24,3.6,'stone',true,'platform');
- for(const z of[-128.05,-123.95]){box(-46,.68,z,33,.16,.18,'wood',true,'garden-rail');for(let x=-61;x<=-31;x+=5)box(x,.40,z,.18,.8,.18,'wood',true,'garden-rail');}
- for(let i=0;i<15;i++){const x=-58+(i*7%25),z=-141+(i*11%29);if(Math.abs(z+126)<3)continue;box(x,.19,z,1.5,.06,1.1,'lotusLeaf');if(i%3===0)box(x,.40,z,.45,.30,.45,'lotusFlower',false,'garden-flower','box','lotus');}
+ for(const z of[-128.05,-123.95]){box(-46,.68,z,33,.16,.18,'wood',true,'garden-rail').replaced=true;for(let x=-61;x<=-31;x+=5)box(x,.40,z,.18,.8,.18,'wood',true,'garden-rail').replaced=true;}
+ for(let i=0;i<15;i++){const x=-58+(i*7%25),z=-141+(i*11%29);if(Math.abs(z+126)<3)continue;box(x,.19,z,1.5,.06,1.1,'lotusLeaf',false,'lotus-pad').replaced=true;if(i%3===0)box(x,.40,z,.58,.38,.58,'lotusFlower',false,'garden-flower','lotus','lotus');}
  for(const[x,z]of[[-65,-147],[-26,-143],[-66,-111]])pine(x,z);
  for(let i=0;i<3;i++){box(-29,.31,-103-i*2,2,.18,1.8,'stone');box(-29,.42,-103-i*2,1.4,.06,1.25,'water',false,'garden-channel','box','channel-'+i);box(-27.7,.65,-103-i*2,.3,.65,.3,'wood');}
  box(-27,.43,-105,1,.86,1,'wood',true,'garden-console');box(-27,.88,-105,1.4,.08,1.4,'paper');
@@ -30,8 +30,8 @@ function layout(){
  targets.push({id:'garden-ball',title:'步打试球',x:96,z:92,kind:'garden'});
  // Pine/rock path and low flower beds have different silhouettes from the halls.
  for(const[x,z,s]of[[-121,-103,1.1],[-102,-104,.85],[-120,-86,.8]])pine(x,z,s);
- for(const[x,z,w,h]of[[-113,-101,5,3.8],[-107,-99,4,2.5],[-117,-96,3.8,2.1],[-101,-89,3,2]]){box(x,h/2,z,w,h,w*.72,'rock',true,'garden-rock','garden-rock');}
- for(const side of[-1,1]){const x=-43+side*8;box(x,.14,-158,4,.28,16,'earthBed');for(let i=0;i<9;i++){box(x+(i%2?-.6:.6),.48,-165+i*1.7,.12,.7,.12,'leaf');box(x+(i%2?-.6:.6),.82,-165+i*1.7,.55,.2,.55,i%3?'lotusFlower':'lotusLeaf');}}
+ for(const[x,z,w,h]of[[-113,-101,5,3.8],[-107,-99,4,2.5],[-117,-96,3.8,2.1],[-101,-89,3,2]]){box(x,h/2,z,w,h,w*.72,'rock',true,'garden-rock','garden-rock').replaced=true;}
+ for(const side of[-1,1]){const x=-43+side*8;box(x,.14,-158,4,.28,16,'earthBed');for(let i=0;i<9;i++){box(x+(i%2?-.6:.6),.48,-165+i*1.7,.12,.7,.12,'leaf',false,'garden-stem').replaced=true;box(x+(i%2?-.6:.6),.82,-165+i*1.7,.55,.2,.55,i%3?'lotusFlower':'lotusLeaf',false,'garden-bloom').replaced=true;}}
  for(const[id,title,x,z]of views){if(id!=='garden-water-view'){box(x,.32,z,1.2,.64,.7,'stone',true,'garden-marker');box(x,.68,z,1.2,.08,.75,'paper');}targets.push({id,title,x,z,kind:'garden'});}
  return{boxes,targets,areas,spawns,views};
 }

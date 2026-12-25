@@ -46,10 +46,10 @@
    }
    round(x,y-.81,z,.049,.48,'gold',false,'tassel');
    round(x,y-1.06,z,.087,.32,'red',false,'tassel');}
-  function tree(x,z){box(x,2.2,z,1,4.4,1,'wood',true,'tree');
+  function tree(x,z){box(x,2.2,z,1,4.4,1,'wood',true,'tree').replaced=true;
    for(let i=0;i<14;i++){
     const a=i*2.4,r=2.05-i*.12;
-    box(x+r*Math.cos(a),4.4+i*.23,z+r*Math.sin(a),2.53,1.94,2.36,'leaf',false,'canopy','garden-rock');
+    box(x+r*Math.cos(a),4.4+i*.23,z+r*Math.sin(a),2.53,1.94,2.36,'leaf',false,'canopy','garden-rock').replaced=true;
    }}
   for(const p of[[-35,44],[35,44],[-17,34],[17,34],[-38,-24],[38,-24],[-16,-66],[16,-66]])tree(...p);
   for(const x of[-21,21]){box(x,.25,41,8,.5,12,'stone',true,'platform');box(x,.56,41,6.7,.12,10.8,'water',false);for(const z of[36,46])box(x,.75,z,7,.7,.65,'stone',true);}
@@ -59,10 +59,10 @@
   for(const x of[-6,-4])box(x,1.18,-41,.4,.25,1.2,'paper',false).echo='records';
   box(5,1.13,-41,.8,.13,1.1,'gold',false).echo='dawn';
   box(33,1.5,-2,2.8,.3,.6,'wood',true);for(const x of[31.8,34.2])box(x,.85,-2,.2,1.7,.3,'wood',true);box(33,1.05,-2,1.7,1.3,.15,'silk',false);
-  box(0,2.1,-54,10,4.2,1,'screen',true,'wall');for(const x of[-4,-2,0,2,4])box(x,2.2,-53.4,.12,3.6,.1,'gold',false);
-  for(const x of[-33,-21])for(const z of[-2,16]){box(x,1.1,z,2,2.2,1,'wood',true);for(let i=0;i<5;i++)box(x,0.5+i*.35,z+.55,1.65,.15,.2,i%2?'paper':'ink',false);}
+  box(0,2.1,-54,10,4.2,1,'screen',true,'wall').replaced=true;for(const x of[-4,-2,0,2,4])box(x,2.2,-53.4,.12,3.6,.1,'gold',false).replaced=true;
+  for(const x of[-33,-21])for(const z of[-2,16]){box(x,1.1,z,2,2.2,1,'wood',true,'bookcase-base').replaced=true;for(let i=0;i<5;i++)box(x,0.5+i*.35,z+.55,1.65,.15,.2,i%2?'paper':'ink',false).replaced=true;}
   for(const x of[-10,10]){box(x,.5,-48,2.2,1,1.3,'red',true);box(x,.9,-49,2.2,1.8,.3,'wood',true);}
-  function person(id,cloth){const[x,z]=targetsAt[id];box(x,.75,z,.9,1.5,.55,cloth,true,'actor');box(x,1.8,z,.65,.65,.6,'skin',false);box(x,2.18,z,.8,.2,.7,'ink',false);box(x,2.35,z,.5,.25,.5,id==='empress-zhangsun'?'gold':'ink',false);for(const side of[-1,1]){box(x+side*.59,1,z,.28,.85,.35,cloth,false);box(x+side*.14,1.9,z+.32,.07,.07,.05,'ink',false);box(x+side*.23,.15,z+.05,.3,.3,.5,'ink',false);}if(id!=='empress-zhangsun')box(x,1.5,z+.35,.3,.4,.1,'ink',false);box(x,1.09,z,.95,.12,.62,'gold',false);}
+  function person(id,cloth){const[x,z]=targetsAt[id];box(x,.75,z,.9,1.5,.55,cloth,true,'actor').replaced=true;}
   person('wei-zheng','purple');person('empress-zhangsun','teal');person('li-shimin','ochre');
   for(const b of boxes)if(['prop','actor'].includes(b.kind)&&halls.slice(0,3).some(h=>Math.abs(b.x-h.x)<h.w/2&&Math.abs(b.z-h.z)<h.d/2))b.y+=.36;
   for(const[id,[x,z]]of Object.entries(targetsAt))targets.push({id,x,z,kind:['wei-zheng','empress-zhangsun','li-shimin'].includes(id)?'person':'evidence'});
@@ -215,9 +215,9 @@
   for(const x of[-88,88])box(x,3,222,104,6,2,'wall',true,'wall');
   largeHall(0,125,62,30,'太极殿',{height:10,base:1.8,bays:11,style:'state',sign:'太極殿'});
   // Low seating, screens and floor mats are interpretive furnishings, not a Qing dragon-throne interior.
-  box(0,2.1,116,10,.6,5,'wood',true,'platform');box(0,2.68,115,3,.55,1.8,'red',true);box(0,3.2,114.2,3,1.5,.3,'wood',true);box(0,4.15,111,12,4.5,.5,'screen',true,'wall');
+  box(0,2.1,116,10,.6,5,'wood',true,'platform');box(0,2.68,115,3,.55,1.8,'red',true);box(0,3.2,114.2,3,1.5,.3,'wood',true);box(0,4.15,111,12,4.5,.5,'screen',true,'wall').replaced=true;
   for(const x of[-12,-8,8,12])box(x,1.85,126,2.3,.10,3.2,'silk',false,'mat');
-  for(const x of[-18,18]){round(x,2.5,117,.5,1.4,'gold',true);round(x,3.3,117,.8,.24,'gold');}
+  for(const x of[-18,18]){round(x,2.5,117,.5,1.4,'gold',true,'censer').replaced=true;round(x,3.3,117,.8,.24,'gold').replaced=true;}
   largeHall(0,-126,34,20,'甘露殿·位置推定',{height:7.8,base:.9,style:'residence',sign:'甘露殿'});
   for(const side of[-1,1]){
    largeHall(side*54,292,20,12,'承天门侧楼·推定',{height:6.2,base:6,bays:5,style:'tower'});

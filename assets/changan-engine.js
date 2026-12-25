@@ -531,6 +531,7 @@ function citySurface(type){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const waterClock={get value(){return motionSeconds}};
+const streetEnvUniforms=window.changanEnvUniforms||(window.changanEnvUniforms={day:{value:.18},lamp:{value:.85},sunY:{value:.06},spring:{value:1},summer:{value:0},autumn:{value:0},snow:{value:0},seasonIndex:{value:0}});
 function finishPaving(mat){
  const mask=document.createElement('canvas');mask.width=data.width;mask.height=data.depth;
  const ctx=mask.getContext('2d');
@@ -555,7 +556,9 @@ function finishPaving(mat){
  mat.onBeforeCompile=shader=>{
   shader.uniforms.paving={value:t};shader.uniforms.waterMap={value:waterMap};shader.uniforms.waterTime=waterClock;
   shader.uniforms.lampAtlas={value:lightAtlas()};
-  shader.fragmentShader='uniform sampler2D paving,lampAtlas,waterMap;uniform float waterTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.uniforms.dayFactor=streetEnvUniforms.day;shader.uniforms.lampFactor=streetEnvUniforms.lamp;
+  shader.uniforms.seasonSpring=streetEnvUniforms.spring;shader.uniforms.seasonAutumn=streetEnvUniforms.autumn;shader.uniforms.seasonSnow=streetEnvUniforms.snow;
+  shader.fragmentShader='uniform sampler2D paving,lampAtlas,waterMap;uniform float waterTime,dayFactor,lampFactor,seasonSpring,seasonAutumn,seasonSnow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec2 extent=vec2(${data.width}.0,${data.depth}.0);
    vec2 road=(vMapUv-.5)*extent*vec2(1.,-1.);
    vec3 slab=texture2D(paving,road/8.).rgb;
@@ -564,29 +567,44 @@ function finishPaving(mat){
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
    vec2 block=vec2(floor(road.y),floor(road.x*.5+mod(floor(road.y),2.)*.5));
    float noise=fract(sin(dot(block,vec2(37.13,43.12)))*34314.);
-   vec3 shade=mix(vec3(.49,.60,.91),vec3(1.8,1.09,.47),pool.r);
-   shade*=1.-pool.g*.77;
+   vec3 nightShade=mix(vec3(.49,.60,.91),vec3(1.8,1.09,.47),pool.r*lampFactor);
+   vec3 dayShade=mix(vec3(1.12,1.10,1.04),vec3(1.24,1.18,1.06),pool.r*.18);
+   vec3 shade=mix(nightShade,dayShade,dayFactor);
+   shade*=1.-pool.g*mix(.77,.46,dayFactor);
    vec2 ray=(road-cameraPosition.xz)/max(.35,cameraPosition.y-.49);
    vec2 hit=road+ray*(4.6+(grain-.5)*.74+(noise-.5)*.54);
    float reflected=texture2D(lampAtlas,hit/extent+.5).b;
    diffuseColor.rgb*=mix(vec3(1.),slab*shade*(.9+.29*noise+.08*grain),zone);
-   diffuseColor.rgb+=zone*vec3(.32,.111,.029)*(reflected*(.56+.54*grain)+.15*pool.r);
+   diffuseColor.rgb+=zone*lampFactor*vec3(.32,.111,.029)*(reflected*(.56+.54*grain)+.15*pool.r);
    // Elongated lamp streaks break at stone joints on the main avenue.
    if(abs(road.x)<20.&&road.y>108.&&road.y<170.){
     float r=abs(road.x);
     float glow=exp(-.097*pow(abs(r-10.8),2.)-.046*pow(abs(mod(road.y+1.,10.)-5.),2.));
     float glaze=.23+.77*pow(abs(sin(road.y*18.+noise*3.+grain)),5.);
-    diffuseColor.rgb+=glow*slab*vec3(.29,.118,.032)*glaze;
-    diffuseColor.rgb+=vec3(.018,.024,.043)*exp(-r*.43)*glaze;
+    diffuseColor.rgb+=lampFactor*glow*slab*vec3(.29,.118,.032)*glaze;
+    diffuseColor.rgb+=(1.-dayFactor*.7)*vec3(.018,.024,.043)*exp(-r*.43)*glaze;
+   }
+   if(seasonSnow>.01&&zone>.05){
+    float frost=seasonSnow*smoothstep(.25,.88,noise*.65+.35*sin(road.x*.17+road.y*.13))*(1.-pool.r*lampFactor*.48);
+    vec3 snowCol=mix(vec3(.52,.61,.74),vec3(.88,.92,.97),dayFactor);
+    diffuseColor.rgb=mix(diffuseColor.rgb,snowCol,frost*zone*.62);
    }
    // The water mask follows the final ground painter order, so paths and banks stay dry.
    vec3 terrain=texture2D(waterMap,road/extent+.5).rgb;
    float wet=terrain.r;
    if(terrain.g+terrain.b>.01){
     float turf=.41+.11*sin(road.x*.32+2.6*cos(road.y*.3))+.09*cos(road.y*.25+road.x*.21+sin(road.x*.39)*3.)+.14*noise+.15*sin(road.y*.094+cos(road.x*.136)*2.5);
-    vec3 lawn=mix(vec3(.009,.027,.027),vec3(.034,.076,.054),turf);
+    vec3 lawnBase=mix(vec3(.009,.027,.027),vec3(.034,.076,.054),turf);
+    lawnBase=mix(lawnBase,lawnBase*vec3(1.18,1.25,.92),seasonSpring*.5);
+    vec3 autumnLawn=mix(vec3(.065,.046,.018),vec3(.145,.088,.024),turf);
+    vec3 lawn=mix(lawnBase,autumnLawn,seasonAutumn);
     vec3 rice=mix(vec3(.058,.067,.029),vec3(.12,.125,.033),.5+.5*sin(road.x*3.14));
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(lawn,rice,terrain.b)*(.78+.35*grain)*(1.-.69*pool.g),terrain.g+terrain.b);
+    vec3 groundCol=mix(lawn,rice,terrain.b)*mix(1.,2.15,dayFactor)*(.78+.35*grain)*(1.-mix(.69,.38,dayFactor)*pool.g);
+    if(seasonSnow>.01){
+     vec3 snowField=mix(vec3(.44,.54,.68),vec3(.86,.91,.96),dayFactor)*(.88+.16*noise);
+     groundCol=mix(groundCol,snowField,seasonSnow*.82);
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,groundCol,terrain.g+terrain.b);
    }
    if(wet>.01){
     float phase=waterTime;
@@ -594,14 +612,17 @@ function finishPaving(mat){
     vec2 sight=normalize(ray+vec2(.00001));
     float facing=dot(sight,normalize(vec2(.325,-1.)));
     float gleam=pow(max(0.,facing),62.)*smoothstep(-.42,.92,wave)+pow(max(0.,facing),14.)*.14*smoothstep(.25,.95,wave);
-    vec3 water=mix(vec3(.012,.054,.074),vec3(.048,.146,.172),.46+.44*wave);
-    water+=vec3(.32,.39,.44)*gleam;
-    water+=vec3(.046,.094,.098)*smoothstep(.36,.82,wave);
+    vec3 nightWater=mix(vec3(.012,.054,.074),vec3(.048,.146,.172),.46+.44*wave);
+    vec3 dayWater=mix(vec3(.085,.24,.34),vec3(.19,.42,.52),.46+.44*wave);
+    vec3 water=mix(nightWater,dayWater,dayFactor);
+    water=mix(water,water*vec3(.86,.95,1.08),seasonSnow*.55);
+    water+=mix(vec3(.32,.39,.44),vec3(.65,.76,.82),dayFactor)*gleam;
+    water+=mix(vec3(.046,.094,.098),vec3(.12,.22,.26),dayFactor)*smoothstep(.36,.82,wave);
     float ripples=.78+.28*wave;
     vec2 rippleUV=road+ray*(1.89+.75*wave)+vec2(wave*.63,.1*wave);
     vec2 rippleUV2=road+ray*(3.1+.9*wave)+vec2(-wave*.42,.18*wave);
     float lamp=texture2D(lampAtlas,rippleUV/extent+.5).b+texture2D(lampAtlas,rippleUV2/extent+.5).b*.45;
-    water+=vec3(1.,.39,.085)*(.54*lamp+.28*pool.r)*ripples;
+    water+=lampFactor*vec3(1.,.39,.085)*(.54*lamp+.28*pool.r)*ripples;
     diffuseColor.rgb=mix(diffuseColor.rgb,water,wet);
    }
   `);
@@ -639,20 +660,48 @@ function lightAtlas(){
 function shadeArtisans(material){
  material.onBeforeCompile=shader=>{
   shader.uniforms.lampAtlas={value:lightAtlas()};
+  shader.uniforms.dayFactor=streetEnvUniforms.day;shader.uniforms.lampFactor=streetEnvUniforms.lamp;
+  shader.uniforms.seasonSpring=streetEnvUniforms.spring;shader.uniforms.seasonSummer=streetEnvUniforms.summer;
+  shader.uniforms.seasonAutumn=streetEnvUniforms.autumn;shader.uniforms.seasonSnow=streetEnvUniforms.snow;
   shader.vertexShader='varying vec3 artisanP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n artisanP=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader='uniform sampler2D lampAtlas;varying vec3 artisanP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform sampler2D lampAtlas;uniform float dayFactor,lampFactor,seasonSpring,seasonSummer,seasonAutumn,seasonSnow;varying vec3 artisanP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec3 N=normalize(cross(dFdx(artisanP),dFdy(artisanP)));
    vec3 V=normalize(cameraPosition-artisanP);
    vec3 lamps=texture2D(lampAtlas,artisanP.xz/vec2(${data.width}.0,${data.depth}.0)+.5).rgb;
-   float glow=lamps.r*(1.-smoothstep(4.,12.,artisanP.y));
+   float glow=lamps.r*(1.-smoothstep(4.,12.,artisanP.y))*lampFactor;
    float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
    float moon=max(0.,dot(N,normalize(vec3(.4,.8,-.46))));
    float key=max(0.,dot(N,normalize(vec3(-.6,.45,.66))));
+   float sun=max(0.,dot(N,normalize(vec3(.45,.82,.35))));
    float paper=smoothstep(.75,1.2,diffuseColor.r);
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-   vec3 tint=vec3(.49,.57,.76)+moon*vec3(.42,.55,.64)+key*vec3(.42,.31,.19)+glow*vec3(.56,.19,.022);
-   diffuseColor.rgb*=mix(tint,vec3(1.),paper)*(.957+.08*grain);
-   diffuseColor.rgb+=edge*(moon*.06+glow*vec3(.052,.019,.006))+moon*.007;`);
+   // Seasonal foliage tinting for canopy greens (preserving building tiles and garments).
+   float greenDom=diffuseColor.g-max(diffuseColor.r*1.08,diffuseColor.b*.94);
+   float isFoliage=smoothstep(.02,.10,greenDom)*(1.-paper)*smoothstep(.8,2.2,artisanP.y);
+   if(isFoliage>.01){
+    float patchHash=fract(sin(dot(floor(artisanP.xz*.22),vec2(12.9898,78.233)))*43758.5453);
+    vec3 springCol=mix(diffuseColor.rgb*vec3(1.12,1.18,.88),vec3(.78,.42,.48),step(.86,patchHash)*.38);
+    vec3 summerCol=diffuseColor.rgb*vec3(.88,1.08,.96);
+    vec3 autumnCol=mix(vec3(.78,.48,.11),vec3(.68,.18,.11),smoothstep(.32,.78,patchHash))*(.72+diffuseColor.g*1.25);
+    vec3 winterCol=mix(diffuseColor.rgb*vec3(.72,.78,.86),vec3(.76,.82,.89),.35);
+    vec3 seasonCol=diffuseColor.rgb;
+    seasonCol=mix(seasonCol,springCol,seasonSpring*.45);
+    seasonCol=mix(seasonCol,summerCol,seasonSummer*.35);
+    seasonCol=mix(seasonCol,autumnCol,seasonAutumn*.88);
+    seasonCol=mix(seasonCol,winterCol,seasonSnow*.65);
+    diffuseColor.rgb=mix(diffuseColor.rgb,seasonCol,isFoliage);
+   }
+   if(seasonSnow>.01){
+    float snowUp=smoothstep(.46,.84,abs(N.y))*smoothstep(.52,1.1,artisanP.y)*(1.-paper);
+    vec3 snowTint=mix(vec3(.72,.80,.90),vec3(.92,.95,.99),dayFactor);
+    diffuseColor.rgb=mix(diffuseColor.rgb,snowTint,seasonSnow*snowUp*.74);
+   }
+   vec3 nightTint=vec3(.49,.57,.76)+moon*vec3(.42,.55,.64)+key*vec3(.42,.31,.19)+glow*vec3(.56,.19,.022);
+   vec3 dayTint=vec3(.74,.80,.88)+sun*vec3(.64,.58,.46)+key*vec3(.24,.22,.20)+glow*vec3(.18,.08,.02);
+   vec3 tint=mix(nightTint,dayTint,dayFactor);
+   float paperGlow=paper*mix(1.,.35,dayFactor);
+   diffuseColor.rgb*=mix(tint,vec3(1.),paperGlow)*(.957+.08*grain);
+   diffuseColor.rgb+=edge*(moon*(1.-dayFactor*.6)*.06+glow*vec3(.052,.019,.006))+moon*(1.-dayFactor)*.007;`);
  };
 }
 
@@ -772,8 +821,9 @@ const ridgePines=[],ridgeSteps=[];
  }
  const rock=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
  rock.onBeforeCompile=s=>{
+  s.uniforms.dayFactor=streetEnvUniforms.day;s.uniforms.seasonAutumn=streetEnvUniforms.autumn;s.uniforms.seasonSnow=streetEnvUniforms.snow;
   s.vertexShader='attribute float groundCover;varying float mossBed;varying vec3 hill;varying vec3 slope;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hill=position;slope=normal;mossBed=groundCover;');
-  s.fragmentShader='varying float mossBed;varying vec3 hill;varying vec3 slope;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='uniform float dayFactor,seasonAutumn,seasonSnow;varying float mossBed;varying vec3 hill;varying vec3 slope;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    vec3 n=normalize(slope);
    vec3 facet=normalize(cross(dFdx(hill),dFdy(hill)));
    n=normalize(n+.34*facet);
@@ -782,16 +832,26 @@ const ridgePines=[],ridgeSteps=[];
    float seam=sin(h*.86+vein*1.6+hill.x*.19);
    float rake=max(0.,dot(n,normalize(vec3(.76,.55,-.38))));
    float moss=smoothstep(.29,.95,n.y+vein*.15)*(1.-smoothstep(38.,118.,h));
-   vec3 slate=mix(vec3(.009,.021,.044),vec3(.086,.142,.202),rake*rake);
-   slate=mix(slate,vec3(.019,.071,.063)*(.61+rake),moss);
+   vec3 nightSlate=mix(vec3(.009,.021,.044),vec3(.086,.142,.202),rake*rake);
+   vec3 daySlate=mix(vec3(.09,.15,.22),vec3(.26,.34,.40),rake);
+   vec3 slate=mix(nightSlate,daySlate,dayFactor);
+   vec3 mossCol=mix(vec3(.019,.071,.063),vec3(.11,.22,.14),dayFactor);
+   vec3 autMoss=mix(vec3(.12,.065,.022),vec3(.34,.18,.06),dayFactor);
+   mossCol=mix(mossCol,autMoss,seasonAutumn);
+   slate=mix(slate,mossCol*(.61+rake),moss);
    slate*=.88+.14*vein+.079*seam;
    float mist=exp(-pow(abs(h-43.-vein*2.)*.041,2.));
-   slate+=vec3(.009,.027,.037)*mist;
-   slate+=vec3(.029,.033,.062)*smoothstep(90.,220.,h);
+   slate+=mix(vec3(.009,.027,.037),vec3(.11,.15,.18),dayFactor)*mist;
+   slate+=mix(vec3(.029,.033,.062),vec3(.08,.11,.15),dayFactor)*smoothstep(90.,220.,h);
    float up=abs(facet.y);
-   vec3 ledge=mix(vec3(.026,.047,.065),vec3(.086,.17,.108),smoothstep(.32,.85,up));
+   vec3 ledge=mix(vec3(.026,.047,.065),vec3(.086,.17,.108),smoothstep(.32,.85,up))*mix(1.,2.1,dayFactor);
    slate=mix(slate,ledge*(.64+.55*rake+.09*vein),smoothstep(0.,.72,mossBed));
    slate*=1.-.69*smoothstep(.72,1.,mossBed);
+   if(seasonSnow>.01){
+    float snowCap=seasonSnow*smoothstep(.32,.78,n.y+vein*.12)*smoothstep(8.,52.,h+24.*n.y);
+    vec3 snowCol=mix(vec3(.42,.52,.66),vec3(.86,.91,.97),dayFactor)*(.86+.14*rake);
+    slate=mix(slate,snowCol,snowCap*.86);
+   }
    diffuseColor.rgb=slate;
   `);
  };
@@ -2230,39 +2290,68 @@ for(const selector of ['#zoomIn','#zoomOut','#reset','#dreamResetView','#drawPoe
 document.addEventListener('keydown',event=>{if(!journeySceneRun.running||document.querySelector('dialog[open]'))return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();stopJourneyScene();}else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','-'].includes(event.key))stopJourneyScene();},{capture:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopJourneyScene();});window.addEventListener('blur',()=>stopJourneyScene());
 
-// The night belongs to the city; character dream scenes keep their own lighting.
+// The day/night & four-season cycle belongs to the city; character dream scenes keep their own lighting.
 const cityNightPhases=[
- {id:'dusk',name:'入夜',caption:'檐下初灯，街声渐起。',sky:'#273240',fog:'#435057',sun:'#e5c4ab',power:1.75,ambient:1.72,windows:.72,lamps:.85,stars:.32,crowd:[0,1,3,5]},
- {id:'market',name:'灯市',caption:'一城灯火，照见往来的人。',sky:'#091d27',fog:'#18353d',sun:'#a9bfee',power:1.9,ambient:1.65,windows:1,lamps:1,stars:.65,crowd:[0,1,2,3,4,5,6]},
- {id:'quiet',name:'夜深',caption:'巷声渐远，留灯待归人。',sky:'#081322',fog:'#1a2a3a',sun:'#91abd8',power:1.45,ambient:1.4,windows:.36,lamps:.68,stars:.83,crowd:[0,6]},
- {id:'dawn',name:'将晓',caption:'远山浮白，炉火还温。',sky:'#40545d',fog:'#627478',sun:'#e8ceb0',power:2.05,ambient:1.95,windows:.22,lamps:.38,stars:.12,crowd:[1,3,6]}
+ {id:'morning',name:'晨曦',caption:'朝霞初升，檐角泛金，坊巷渐醒。',sky:'#6c92b0',fog:'#96b1bd',sun:'#ffe0b5',power:2.28,ambient:2.18,windows:.08,lamps:.12,stars:0,day:.68,sunY:.30,crowd:[1,2,3,5,6]},
+ {id:'noon',name:'晴昼',caption:'长空朗日，朱雀明阔，风清景明。',sky:'#6aa2d0',fog:'#9dc2d8',sun:'#fff5e0',power:2.58,ambient:2.42,windows:.02,lamps:0,stars:0,day:1,sunY:.76,crowd:[0,1,2,3,4,5,6]},
+ {id:'dusk',name:'入夜',caption:'檐下初灯，街声渐起。',sky:'#273240',fog:'#435057',sun:'#e5c4ab',power:1.75,ambient:1.72,windows:.72,lamps:.85,stars:.32,day:.18,sunY:.06,crowd:[0,1,3,5]},
+ {id:'market',name:'灯市',caption:'一城灯火，照见往来的人。',sky:'#091d27',fog:'#18353d',sun:'#a9bfee',power:1.9,ambient:1.65,windows:1,lamps:1,stars:.65,day:0,sunY:-.18,crowd:[0,1,2,3,4,5,6]},
+ {id:'quiet',name:'夜深',caption:'巷声渐远，留灯待归人。',sky:'#081322',fog:'#1a2a3a',sun:'#91abd8',power:1.45,ambient:1.4,windows:.36,lamps:.68,stars:.83,day:0,sunY:-.32,crowd:[0,6]},
+ {id:'dawn',name:'将晓',caption:'远山浮白，炉火还温。',sky:'#40545d',fog:'#627478',sun:'#e8ceb0',power:2.05,ambient:1.95,windows:.22,lamps:.38,stars:.12,day:.38,sunY:.12,crowd:[1,3,6]}
 ];
-const cityNight={index:0,elapsed:0,automatic:!matchMedia('(prefers-reduced-motion: reduce)').matches,blend:1,from:0,lastNotice:0};
+const citySeasons=[
+ {id:'spring',name:'春',title:'花朝',caption:'春风拂柳，花影满阶。',spring:1,summer:0,autumn:0,snow:0,fogTint:'#2d4039',skyTint:'#2c4252',tintWeight:.07},
+ {id:'summer',name:'夏',title:'荷风',caption:'浓荫清暑，萤火微明。',spring:0,summer:1,autumn:0,snow:0,fogTint:'#163538',skyTint:'#123142',tintWeight:.09},
+ {id:'autumn',name:'秋',title:'金桂',caption:'金风染树，朗月清秋。',spring:0,summer:0,autumn:1,snow:0,fogTint:'#4a3b29',skyTint:'#352f3b',tintWeight:.14},
+ {id:'winter',name:'冬',title:'瑞雪',caption:'飞雪覆瓦，灯火愈温。',spring:0,summer:0,autumn:0,snow:1,fogTint:'#7b8ea0',skyTint:'#4c5f74',tintWeight:.24}
+];
+const cityNight={index:2,elapsed:0,automatic:!matchMedia('(prefers-reduced-motion: reduce)').matches,blend:1,from:2,lastNotice:0};
+const citySeason={index:0,from:0,blend:1};
+const cityEnvUniforms=window.changanEnvUniforms||(window.changanEnvUniforms={day:{value:.18},lamp:{value:.85},sunY:{value:.06},spring:{value:1},summer:{value:0},autumn:{value:0},snow:{value:0},seasonIndex:{value:0}});
 const citySkyLight=scene.children.find(light=>light.isHemisphereLight),cityStarPoints=scene.children.find(points=>points.geometry===starGeometry);
 const cityLampLights=scene.children.filter(light=>light.isPointLight).map(light=>({light,power:light.intensity}));
-const nightColorA=new THREE.Color(),nightColorB=new THREE.Color();
+const nightColorA=new THREE.Color(),nightColorB=new THREE.Color(),seasonTintC=new THREE.Color();
 function cityNightPaused(){return document.body.classList.contains('arrival-intro')||document.hidden||!!activeDream||motionPaused||!!document.querySelector('dialog[open]')||document.body.classList.contains('exhibition')||document.body.classList.contains('reading-notes');}
-function cityNightNotice(){const phase=cityNightPhases[cityNight.index];window.dispatchEvent(new CustomEvent('changan-night-hour',{detail:{...phase,automatic:cityNight.automatic,paused:cityNightPaused(),elapsed:cityNight.elapsed,duration:120}}));}
+function cityNightNotice(){const phase=cityNightPhases[cityNight.index],season=citySeasons[citySeason.index];window.dispatchEvent(new CustomEvent('changan-night-hour',{detail:{...phase,season:season.id,seasonName:season.name,seasonTitle:season.title,seasonCaption:season.caption,automatic:cityNight.automatic,paused:cityNightPaused(),elapsed:cityNight.elapsed,duration:120}}));}
+function citySeasonNotice(){const season=citySeasons[citySeason.index];window.dispatchEvent(new CustomEvent('changan-season-change',{detail:{...season,index:citySeason.index}}));}
 function applyCityNightAtmosphere(){
  const phase=cityNightPhases[cityNight.index],before=cityNightPhases[cityNight.from],t=cityNight.blend,mix=key=>THREE.MathUtils.lerp(before[key],phase[key],t);
- nightColorA.set(before.sky);nightColorB.set(phase.sky);scene.background.copy(nightColorA.lerp(nightColorB,t));if(cityWeatherMode==='rain')scene.background.lerp(nightColorB.set('#102731'),.35);
+ const sNow=citySeasons[citySeason.index],sOld=citySeasons[citySeason.from],st=citySeason.blend,smix=key=>THREE.MathUtils.lerp(sOld[key],sNow[key],st);
+ const day=mix('day'),lamp=mix('lamps'),snow=smix('snow'),autumn=smix('autumn'),spring=smix('spring'),summer=smix('summer');
+ cityEnvUniforms.day.value=day;cityEnvUniforms.lamp.value=lamp;cityEnvUniforms.sunY.value=mix('sunY');
+ cityEnvUniforms.spring.value=spring;cityEnvUniforms.summer.value=summer;cityEnvUniforms.autumn.value=autumn;cityEnvUniforms.snow.value=snow;
+ cityEnvUniforms.seasonIndex.value=citySeason.index;
+ nightColorA.set(before.sky);nightColorB.set(phase.sky);scene.background.copy(nightColorA.lerp(nightColorB,t));
+ seasonTintC.set(sOld.skyTint).lerp(nightColorB.set(sNow.skyTint),st);
+ scene.background.lerp(seasonTintC,smix('tintWeight')*(.65+.35*day));
+ if(cityWeatherMode==='rain')scene.background.lerp(nightColorB.set(day>.5?'#536775':'#102731'),.35);
  nightColorA.set(before.fog);nightColorB.set(phase.fog);scene.fog.color.copy(nightColorA.lerp(nightColorB,t));
- sunlight.color.copy(nightColorA.set(before.sun).lerp(nightColorB.set(phase.sun),t));sunlight.intensity=mix('power')-rainStrength*.35;
- if(citySkyLight)citySkyLight.intensity=mix('ambient');if(cityStarPoints)cityStarPoints.material.opacity=mix('stars')*(1-rainStrength*.6);
- moon.material.opacity=mix('lamps')*.82;cityLampLights.forEach(({light,power})=>light.intensity=power*mix('lamps'));
+ seasonTintC.set(sOld.fogTint).lerp(nightColorB.set(sNow.fogTint),st);
+ scene.fog.color.lerp(seasonTintC,smix('tintWeight')*(.75+.25*day));
+ sunlight.color.copy(nightColorA.set(before.sun).lerp(nightColorB.set(phase.sun),t));
+ if(snow>.01)sunlight.color.lerp(nightColorB.set('#e2eef8'),snow*.25);
+ sunlight.intensity=mix('power')-rainStrength*.35+snow*.12;
+ if(citySkyLight)citySkyLight.intensity=mix('ambient')+snow*.16;
+ if(cityStarPoints)cityStarPoints.material.opacity=mix('stars')*(1-rainStrength*.6)*(1-snow*.25);
+ moon.material.opacity=Math.max(0,mix('lamps')*.82*(1-day));
+ cityLampLights.forEach(({light,power})=>light.intensity=power*lamp);
  breathingWindows.forEach((item,i)=>item.material.emissiveIntensity=item.intensity*mix('windows')*(motionPaused?1:.97+.03*Math.sin(motionSeconds*.34+i*1.63)));
- breathingLamps.forEach(item=>item.sprite.material.opacity=item.opacity*mix('lamps')*(motionPaused?1:.94+.06*Math.sin(motionSeconds*.43+item.phase)));
+ breathingLamps.forEach(item=>item.sprite.material.opacity=item.opacity*lamp*(motionPaused?1:.94+.06*Math.sin(motionSeconds*.43+item.phase)));
 }
-function setCityNightPhase(id,{automatic=false}={}){const next=cityNightPhases.findIndex(phase=>phase.id===id);if(next<0)return false;cityNight.from=cityNight.index;cityNight.index=next;cityNight.elapsed=0;cityNight.automatic=automatic;cityNight.blend=motionPaused||matchMedia('(prefers-reduced-motion: reduce)').matches?1:0;updateCityLife(motionSeconds);cityNightNotice();render();return true;}
+function setCityNightPhase(id,{automatic=false,instant=false}={}){const next=cityNightPhases.findIndex(phase=>phase.id===id);if(next<0)return false;cityNight.from=cityNight.index;cityNight.index=next;cityNight.elapsed=0;cityNight.automatic=automatic;cityNight.blend=instant||motionPaused||matchMedia('(prefers-reduced-motion: reduce)').matches?1:0;applyCityNightAtmosphere();updateCityLife(motionSeconds);cityNightNotice();render();return true;}
+function setCitySeason(id,{instant=false}={}){const next=citySeasons.findIndex(s=>s.id===id);if(next<0)return false;citySeason.from=citySeason.index;citySeason.index=next;citySeason.blend=instant||motionPaused||matchMedia('(prefers-reduced-motion: reduce)').matches?1:0;applyCityNightAtmosphere();citySeasonNotice();cityNightNotice();render();return true;}
 function updateCityNight(dt,now){let changed=false;if(!cityNightPaused()){
  if(cityNight.blend<1){cityNight.blend=Math.min(1,cityNight.blend+dt/2.8);changed=true;}
- if(cityNight.automatic){cityNight.elapsed+=dt;if(cityNight.elapsed>=120){setCityNightPhase(cityNightPhases[(cityNight.index+1)%4].id,{automatic:true});changed=true;}}
+ if(citySeason.blend<1){citySeason.blend=Math.min(1,citySeason.blend+dt/2.2);changed=true;}
+ if(cityNight.automatic){cityNight.elapsed+=dt;if(cityNight.elapsed>=120){setCityNightPhase(cityNightPhases[(cityNight.index+1)%cityNightPhases.length].id,{automatic:true});changed=true;}}
  }if(now-cityNight.lastNotice>1000){cityNight.lastNotice=now;cityNightNotice();}return changed;
 }
 window.changanNightLightFactors=()=>({crowd:cityNightPhases[cityNight.index].crowd});
 window.changanNightSetPhase=setCityNightPhase;
 window.changanNightSetAutomatic=value=>{cityNight.automatic=!!value;cityNightNotice();};
-window.changanNightState=()=>({phase:cityNightPhases[cityNight.index].id,name:cityNightPhases[cityNight.index].name,automatic:cityNight.automatic,paused:cityNightPaused(),elapsed:cityNight.elapsed,duration:120,blend:cityNight.blend,sky:scene.background.getHexString(),stars:cityStarPoints?.material.opacity,crowd:cityNightPhases[cityNight.index].crowd.length});
+window.changanSeasonSet=setCitySeason;
+window.changanSeasonState=()=>({season:citySeasons[citySeason.index].id,name:citySeasons[citySeason.index].name,title:citySeasons[citySeason.index].title,snow:cityEnvUniforms.snow.value,autumn:cityEnvUniforms.autumn.value,spring:cityEnvUniforms.spring.value,summer:cityEnvUniforms.summer.value});
+window.changanNightState=()=>({phase:cityNightPhases[cityNight.index].id,name:cityNightPhases[cityNight.index].name,day:cityEnvUniforms.day.value,season:citySeasons[citySeason.index].id,seasonName:citySeasons[citySeason.index].name,automatic:cityNight.automatic,paused:cityNightPaused(),elapsed:cityNight.elapsed,duration:120,blend:cityNight.blend,sky:scene.background.getHexString(),stars:cityStarPoints?.material.opacity,crowd:cityNightPhases[cityNight.index].crowd.length});
 applyCityNightAtmosphere();
 
 const cityStoryLocations={tea:{point:[-132,122],spawn:[-135.5,122],yaw:Math.PI/2},book:{point:[-168,121],spawn:[-171.5,121],yaw:Math.PI/2},inn:{point:[-245,14],spawn:[-248.5,14],yaw:Math.PI/2},vendor:{point:[73,27],spawn:[69.5,27],yaw:Math.PI/2},music:{point:[18,70],spawn:[18,74],yaw:Math.PI},boat:{point:[151,99],spawn:[151,95],yaw:0}};
@@ -5514,9 +5603,10 @@ function syncSilhouettes(){
  window.craft73=stats;
 }
 
-// Render behind opaque roofs. Use the existing sky colour so weather and time still control the horizon.
+// Render behind opaque roofs. Supports full day/night sky and a single lightweight seasonal particle batch.
 function createStreetSky(){
- const uniforms={horizon:{value:scene.background},clearNight:{value:1}};
+ const env=window.changanEnvUniforms||(window.changanEnvUniforms={day:{value:.18},lamp:{value:.85},sunY:{value:.06},spring:{value:1},summer:{value:0},autumn:{value:0},snow:{value:0},seasonIndex:{value:0}});
+ const uniforms={horizon:{value:scene.background},clearNight:{value:1},dayFactor:env.day,sunY:env.sunY,seasonSnow:env.snow,seasonAutumn:env.autumn};
  const sky=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
   uniforms,depthWrite:false,toneMapped:false,
   vertexShader:`varying vec3 ray;
@@ -5524,7 +5614,7 @@ function createStreetSky(){
    ray=vec3((position.x+projectionMatrix[2].x)/projectionMatrix[0].x,(position.y+projectionMatrix[2].y)/projectionMatrix[1].y,-1.)*mat3(viewMatrix);
    gl_Position=vec4(position.xy,1.,1.);
   }`,
-  fragmentShader:`varying vec3 ray;uniform vec3 horizon;uniform float clearNight;
+  fragmentShader:`varying vec3 ray;uniform vec3 horizon;uniform float clearNight,dayFactor,sunY,seasonSnow,seasonAutumn;
   float rnd(vec2 p){return fract(sin(dot(p,vec2(13.317,74.587)))*41743.35);}
   float dust(vec2 p){
    vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -5534,21 +5624,35 @@ function createStreetSky(){
    vec3 r=normalize(ray);
    vec2 uv=vec2(atan(r.x,-r.z),asin(clamp(r.y,-1.,1.)));
    float high=smoothstep(-.06,.55,r.y);
-   vec3 col=mix(horizon*1.8+vec3(.068,.043,.035),horizon*.24+vec3(.002,.005,.023),high);
+   vec3 nightCol=mix(horizon*1.8+vec3(.068,.043,.035),horizon*.24+vec3(.002,.005,.023),high);
    if(cameraPosition.y>20.){
     high=smoothstep(-.62,.09,r.y);
-    col=mix(horizon*1.25+vec3(.072,.048,.044),horizon*.35+vec3(.003,.008,.032),high);
+    nightCol=mix(horizon*1.25+vec3(.072,.048,.044),horizon*.35+vec3(.003,.008,.032),high);
    }
+   vec3 zenithDay=mix(vec3(.13,.33,.58),vec3(.24,.36,.49),seasonSnow*.55);
+   zenithDay=mix(zenithDay,vec3(.16,.31,.52),seasonAutumn*.35);
+   vec3 horDay=mix(horizon*1.12+vec3(.12,.11,.08),vec3(.78,.84,.90),seasonSnow*.45);
+   vec3 dayCol=mix(horDay,zenithDay,pow(max(0.,high),.68));
+   vec3 col=mix(nightCol,dayCol,dayFactor);
    vec2 q=uv*vec2(6.,22.);
    float w=dust(q)*.55+dust(q*2.1)*.28+dust(q*4.5)*.17;
-   col+=smoothstep(.44,.91,w)*mix(vec3(.073,.044,.031),vec3(.022,.039,.064),high);
+   vec3 cloudCol=mix(mix(vec3(.073,.044,.031),vec3(.022,.039,.064),high),vec3(.24,.25,.26)*(1.-.15*seasonSnow),dayFactor);
+   col+=smoothstep(.44,.91,w)*cloudCol;
+   float nightMask=clearNight*(1.-smoothstep(.15,.72,dayFactor));
    vec2 cell=uv*87.;
    float star=rnd(floor(cell));
    vec2 offset=fract(cell)-.2-.6*vec2(rnd(floor(cell)+19.),rnd(floor(cell)+41.));
-   col+=vec3(.69,.83,1.)*clearNight*smoothstep(.02,.28,r.y)*step(.889,star)*(1.-smoothstep(.01,.10,length(offset)))*(.15+fract(star*95.));
+   col+=vec3(.69,.83,1.)*nightMask*smoothstep(.02,.28,r.y)*step(.889,star)*(1.-smoothstep(.01,.10,length(offset)))*(.15+fract(star*95.));
    float d=distance(r,normalize(vec3(.325,.32,-1.)));
-   col+=clearNight*(vec3(.27,.34,.4)*exp(-d*10.)+vec3(.4,.36,.24)*exp(-d*34.));
-   col=mix(col,vec3(1.,.91,.68)*(.92+.08*dust(uv*154.)),clearNight*(1.-smoothstep(.035,.0365,d)));
+   col+=nightMask*(vec3(.27,.34,.4)*exp(-d*10.)+vec3(.4,.36,.24)*exp(-d*34.));
+   col=mix(col,vec3(1.,.91,.68)*(.92+.08*dust(uv*154.)),nightMask*(1.-smoothstep(.035,.0365,d)));
+   if(dayFactor>.05){
+    vec3 sDir=normalize(vec3(-.38,max(.08,sunY),-.88));
+    float sd=distance(r,sDir);
+    float sunVis=clearNight*smoothstep(.05,.45,dayFactor);
+    col+=sunVis*(vec3(.34,.22,.10)*exp(-sd*7.)+vec3(.62,.52,.34)*exp(-sd*26.));
+    col=mix(col,vec3(1.,.97,.86),sunVis*(1.-smoothstep(.032,.040,sd)));
+   }
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`
@@ -5564,17 +5668,67 @@ function createStreetSky(){
  g.setAttribute('uv',new THREE.Float32BufferAttribute(corners,2));
  const light=new THREE.Mesh(g,new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-  vertexShader:`varying vec2 v;varying float power;
+  uniforms:{lampPower:env.lamp},
+  vertexShader:`varying vec2 v;varying float power;uniform float lampPower;
   void main(){v=uv;vec4 p=modelViewMatrix*vec4(position,1.);
-   power=smoothstep(1.,3.,-p.z)*(1.-smoothstep(27.,77.,-p.z));
+   power=lampPower*smoothstep(1.,3.,-p.z)*(1.-smoothstep(27.,77.,-p.z));
    p.xy+=uv*2.35*power;p.z+=.34;gl_Position=projectionMatrix*p;}`,
   fragmentShader:`varying vec2 v;varying float power;
   void main(){float x=dot(v,v);gl_FragColor=vec4(1.,.47,.145,power*(.28*exp(-x*7.)+.47*exp(-x*23.)));}`
  }));
  scene.add(light);
+ // Single lightweight seasonal particle batch: spring petals, summer fireflies, autumn leaves, winter snow.
+ const pCount=480,pPos=new Float32Array(pCount*3),pSeed=new Float32Array(pCount*3);
+ for(let i=0;i<pCount;i++){
+  pPos[i*3]=(hash(i,1,7)-.5)*64;pPos[i*3+1]=hash(i,2,11)*26;pPos[i*3+2]=(hash(i,3,13)-.5)*64;
+  pSeed[i*3]=hash(i,4,17);pSeed[i*3+1]=hash(i,5,19);pSeed[i*3+2]=hash(i,6,23);
+ }
+ const pGeo=new THREE.BufferGeometry();
+ pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+ pGeo.setAttribute('aSeed',new THREE.BufferAttribute(pSeed,3));
+ const pMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{time:waterClock,dayFactor:env.day,spring:env.spring,summer:env.summer,autumn:env.autumn,snow:env.snow,camPos:{value:new THREE.Vector3()}},
+  vertexShader:`attribute vec3 aSeed;uniform float time,dayFactor,spring,summer,autumn,snow;uniform vec3 camPos;varying vec3 vCol;varying float vAlpha;
+  void main(){
+   float fallSpeed=spring*1.35+summer*(-.35)+autumn*1.65+snow*2.35;
+   float sway=spring*2.2+summer*1.6+autumn*2.8+snow*1.4;
+   vec3 p=position;
+   p.y=mod(p.y-time*fallSpeed+aSeed.x*26.,26.);
+   p.x+=sin(time*(.7+aSeed.y)+aSeed.z*6.283)*sway+time*(autumn*.6+snow*.4);
+   p.z+=cos(time*(.6+aSeed.z)+aSeed.x*6.283)*sway*.75;
+   vec3 rel=mod(p-camPos+vec3(32.,0.,32.),vec3(64.,26.,64.))-vec3(32.,0.,32.);
+   vec3 worldP=vec3(camPos.x+rel.x,max(.8,camPos.y-4.+rel.y),camPos.z+rel.z);
+   vec4 mv=modelViewMatrix*vec4(worldP,1.);
+   gl_Position=projectionMatrix*mv;
+   float sz=spring*5.5+summer*6.5+autumn*6.2+snow*5.8;
+   gl_PointSize=clamp(sz*(24./max(2.,-mv.z)),2.,10.);
+   vec3 cSpring=mix(vec3(1.,.76,.82),vec3(1.,.93,.94),aSeed.x);
+   vec3 cSummer=vec3(.78,1.,.48);
+   vec3 cAutumn=mix(vec3(.96,.68,.20),vec3(.85,.28,.16),aSeed.y);
+   vec3 cSnow=vec3(.93,.97,1.);
+   vCol=cSpring*spring+cSummer*summer+cAutumn*autumn+cSnow*snow;
+   float fireflyGlow=.45+.55*sin(time*3.2+aSeed.x*12.56);
+   float aSum=summer*(1.-smoothstep(.12,.55,dayFactor))*fireflyGlow*.85;
+   vAlpha=spring*.75+aSum+autumn*.82+snow*.90;
+   vAlpha*=smoothstep(1.,4.,-mv.z)*(1.-smoothstep(24.,34.,-mv.z));
+  }`,
+  fragmentShader:`varying vec3 vCol;varying float vAlpha;
+  void main(){
+   float d=length(gl_PointCoord-.5);
+   if(d>.5||vAlpha<.01)discard;
+   float soft=1.-smoothstep(.18,.5,d);
+   gl_FragColor=vec4(vCol,soft*vAlpha);
+   #include <colorspace_fragment>
+  }`
+ });
+ const seasonParticles=new THREE.Points(pGeo,pMat);
+ seasonParticles.name='season-particles';seasonParticles.frustumCulled=false;scene.add(seasonParticles);
  return function sync(){
   sky.visible=!quality.light;uniforms.clearNight.value=cityWeatherMode==='rain'?0:1;
-  light.visible=walk.active&&!quality.light;
+  light.visible=walk.active&&!quality.light&&env.lamp.value>.08;
+  pMat.uniforms.camPos.value.copy(camera.position);
+  seasonParticles.visible=!quality.light;
  };
 }
 const syncStreetSky=createStreetSky();

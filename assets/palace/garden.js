@@ -41,7 +41,7 @@ function state(storage){let raw;try{raw=JSON.parse(storage?.getItem(key)||'null'
 }
 function connected(turns){return turns.length===3&&[0,1,2,3].includes(turns[0])&&turns[0]===2&&turns[1]===0&&(turns[2]===1||turns[2]===3);}
 function shot(angle,power,round){if(!Number.isFinite(angle)||!Number.isFinite(power)||!Number.isInteger(round)||round<0||round>2)return null;angle=Math.max(-30,Math.min(30,angle));power=Math.max(35,Math.min(100,power));const wind=[-4,5,-2][round],r=angle*Math.PI/180,range=power*.5,reach=range*Math.cos(r),cross=28*Math.tan(r)+wind*.6,goal=reach>=28&&reach<=36&&Math.abs(cross)<=1.85;return{goal,reason:goal?null:reach<28?'short':reach>36?'long':'wide',x:Math.max(-18,Math.min(18,goal?cross:range*Math.sin(r)+wind*.32)),z:goal?28:Math.min(33,reach),cross,wind};}
-function surfaces(THREE){const p=[],c=[],cache=new Map();let patches=0;function rect(x0,z0,x1,z1,y,color,shade=1){if(x1<=x0||z1<=z0)return;let rgb=cache.get(color);if(!rgb){const v=new THREE.Color(color);rgb=[v.r,v.g,v.b];cache.set(color,rgb);}for(const i of[0,1,2,0,2,3]){const q=[[x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0]][i];p.push(...q);c.push(...rgb.map(v=>v*shade));}patches++;}
+function surfaces(THREE,env){const p=[],c=[],cache=new Map();let patches=0;function rect(x0,z0,x1,z1,y,color,shade=1){if(x1<=x0||z1<=z0)return;let rgb=cache.get(color);if(!rgb){const v=new THREE.Color(color);rgb=[v.r,v.g,v.b];cache.set(color,rgb);}for(const i of[0,1,2,0,2,3]){const q=[[x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0]][i];p.push(...q);c.push(...rgb.map(v=>v*shade));}patches++;}
  // Quiet packed-earth courts and gravel margins, with jointed stone reserved for routes.
  for(let x=-152;x<152;x+=8)for(let z=-180;z<340;z+=8)rect(x,z,Math.min(152,x+8),Math.min(340,z+8),.012,'#77786a',.98+(Math.sin(x*3+z*7)+1)*.012);
  rect(-65,80,65,280,.019,'#858477');rect(-130,293,130,337,.019,'#858477');rect(-44,-78,44,76,.019,'#7e8376');
@@ -65,24 +65,35 @@ function surfaces(THREE){const p=[],c=[],cache=new Map();let patches=0;function 
  // Organic, stepped planting areas rather than a giant green rectangle.
  for(const[x,z,w,d]of[[-120,-102,18,24],[-106,-99,15,12],[-65,-151,17,13],[-28,-147,9,11],[-58,-160,14,18],[-30,-160,13,18]])rect(x-w/2,z-d/2,x+w/2,z+d/2,.023,'#52614b');
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const material=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),mesh=new THREE.Mesh(g,material);
- // Use distance to the gate bays to bake the lighting falloff into the surface shader.
+ const u=env||{day:{value:.18},lamp:{value:.85},autumn:{value:0},snow:{value:0}};
+ // Use distance to the gate bays to bake the lighting falloff and seasonal snow/autumn tint into the surface shader.
  material.onBeforeCompile=shader=>{
+  shader.uniforms.dayFactor=u.day;shader.uniforms.lampFactor=u.lamp;shader.uniforms.seasonAutumn=u.autumn;shader.uniforms.seasonSnow=u.snow;
   shader.vertexShader='varying vec2 courtXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n courtXZ=position.xz;');
-  shader.fragmentShader='varying vec2 courtXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform float dayFactor,lampFactor,seasonAutumn,seasonSnow;varying vec2 courtXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 q=abs(courtXZ);
    float portal=min(abs(courtXZ.y-285.),abs(courtXZ.y-222.));
    float lampDist=length(vec2(q.x-7.,portal-7.31));
    float outer=length(vec2(abs(mod(q.x-17.23,4.82)-2.41),abs(courtXZ.y-285.)-7.31));
    if(q.x>17.23&&q.x<31.69)lampDist=min(lampDist,outer);
-   float lampGlow=exp(-.05*lampDist*lampDist);
-   float shadow=1.-.6*(1.-smoothstep(5.,10.,portal));
+   float lampGlow=exp(-.05*lampDist*lampDist)*lampFactor;
+   float shadow=1.-mix(.6,.32,dayFactor)*(1.-smoothstep(5.,10.,portal));
    vec2 cell=vec2(floor(courtXZ.y*.82),floor(courtXZ.x*.52+.5*mod(floor(courtXZ.y*.82),2.)));
    vec2 slab=fract(vec2(courtXZ.x*.52+.5*mod(cell.x,2.),courtXZ.y*.82));
    float joint=min(min(slab.x,1.-slab.x),min(slab.y,1.-slab.y));
    float tone=fract(sin(dot(cell,vec2(38.21,93.93)))*43123.21);
    float border=step(4.5,q.x)*(1.-smoothstep(13.,23.,portal));
-   diffuseColor.rgb*=mix(vec3(.68,.79,.95),vec3(2.6,1.49,.66),lampGlow)*shadow;
+   float isGrass=smoothstep(.02,.08,diffuseColor.g-diffuseColor.r);
+   if(seasonAutumn>.01&&isGrass>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45,.34,.18),seasonAutumn*isGrass*.72);
+   vec3 nightBase=mix(vec3(.68,.79,.95),vec3(2.6,1.49,.66),lampGlow);
+   vec3 dayBase=mix(vec3(1.16,1.15,1.10),vec3(1.26,1.20,1.12),lampGlow*.2);
+   diffuseColor.rgb*=mix(nightBase,dayBase,dayFactor)*shadow;
    diffuseColor.rgb*=mix(1.,(.82+.3*tone)*(.72+.28*smoothstep(.0,.015,joint)),border);
+   if(seasonSnow>.01){
+    float snowPatch=seasonSnow*smoothstep(.22,.82,tone*.65+.35*sin(courtXZ.x*.12+courtXZ.y*.11))*(1.-lampGlow*.45);
+    vec3 snowCol=mix(vec3(.58,.66,.78),vec3(.90,.94,.98),dayFactor);
+    diffuseColor.rgb=mix(diffuseColor.rgb,snowCol,snowPatch*.66);
+   }
   `);
  };
  mesh.name='palace-exterior-surfaces';mesh.userData={patches,usesImages:false,quietCourts:true};return{mesh,batches:1,dispose(){g.dispose();material.dispose();}};

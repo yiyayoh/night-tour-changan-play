@@ -60,7 +60,7 @@ function create(THREE,world){
  return{group,meshes,specs,tiles,mats,medallions,batches:group.children.length,dispose(){for(const r of resources)r.dispose();}};
 }
 // Sculpted Tang palace figures, imperial furnishings, gnarled pines, Taihu rocks, pond bridge and lotus pads in one merged batch.
-function artisans(THREE,world,townPeople,groundAt){
+function artisans(THREE,world,townPeople,groundAt,env){
  const pos=[],col=[],idx=[],colors=new Map(),pi=Math.PI,tau=2*pi;
  const hash=(x,y,z)=>{const n=Math.sin(x*12.9898+y*78.233+z*39.13)*43758.5453;return n-Math.floor(n);};
  const color=hex=>{if(!colors.has(hex))colors.set(hex,new THREE.Color(hex));return colors.get(hex);};
@@ -584,6 +584,26 @@ function artisans(THREE,world,townPeople,groundAt){
  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
  g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
  const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const u=env||{day:{value:.18},autumn:{value:0},snow:{value:0}};
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.dayFactor=u.day;shader.uniforms.seasonAutumn=u.autumn;shader.uniforms.seasonSnow=u.snow;
+  shader.vertexShader='varying vec3 artW;varying vec3 artN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n artW=(modelMatrix*vec4(position,1.)).xyz;artN=normalize(mat3(modelMatrix)*normal);');
+  shader.fragmentShader='uniform float dayFactor,seasonAutumn,seasonSnow;varying vec3 artW;varying vec3 artN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float gDom=diffuseColor.g-max(diffuseColor.r*1.08,diffuseColor.b*.94);
+   float isTree=smoothstep(.02,.09,gDom)*smoothstep(1.8,3.2,artW.y);
+   if(seasonAutumn>.01&&isTree>.01){
+    float h=fract(sin(dot(floor(artW.xz*.25),vec2(12.9898,78.233)))*43758.5453);
+    vec3 aut=mix(vec3(.82,.54,.14),vec3(.70,.22,.12),smoothstep(.35,.78,h))*(.75+diffuseColor.g*1.2);
+    diffuseColor.rgb=mix(diffuseColor.rgb,aut,seasonAutumn*isTree*.85);
+   }
+   if(seasonSnow>.01){
+    float up=smoothstep(.48,.86,abs(artN.y))*smoothstep(.5,1.2,artW.y);
+    float outdoor=step(13.5,artW.y)+step(36.,abs(artW.x))+step(140.,artW.z)+step(-68.,-artW.z);
+    vec3 sc=mix(vec3(.72,.80,.90),vec3(.92,.95,.99),dayFactor);
+    diffuseColor.rgb=mix(diffuseColor.rgb,sc,seasonSnow*up*clamp(outdoor,0.,1.)*.72);
+   }
+  `);
+ };
  const mesh=new THREE.Mesh(g,mat);mesh.name='palace-artisans';
  return {mesh,batches:1,triangles:idx.length/3,dispose(){g.dispose();mat.dispose();}};
 }

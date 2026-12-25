@@ -4,7 +4,42 @@
  let storage;try{storage=localStorage;}catch{}const book=window.ChanganPalaceState.create(content,storage);
  const townPeople=(window.CHANGAN_TOWN_CATALOG?.people||[]).filter(n=>n.world==='palace');let townActors=null,townTrack=null,townErrandEcho=null,townErrandFollowing=false;
  const world=window.ChanganPalaceWorld.layout(),physics=window.ChanganPalaceWorld.physics({...world,boxes:[...world.boxes,...townPeople.flatMap(n=>[{x:n.point[0],y:1.2,z:n.point[1],w:1.1,h:2.4,d:1.1,solid:true,kind:'town-person'},{x:n.point[0],y:.4,z:n.point[1]+1.15,w:1.08,h:.8,d:.85,solid:true,kind:'town-table'}])]}),allTargets=[...world.targets,...world.garden.targets,...townPeople.map(n=>({id:n.id,kind:'folk',title:n.name,x:n.point[0],z:n.point[1]}))],keys=new Set(),held=new Map();
- let survey=false,lastGuideAt=0,lastGuideX=Infinity,lastGuideZ=Infinity;let ready=false,started=false,disposed=false,hidden=false,raf=0,last=0,lastDraw=-Infinity,dirty=true,yaw=Math.PI,pitch=0,stickX=0,stickY=0,stickPointer=null,lookPointer=null,lookX=0,lookY=0,guide=false,near=null,noticeTimer=0,lastNearby=-Infinity,modelStats=null,renderer,scene,camera,sky,cityContext,interiors,exterior,artisans,gardenUI,leaving=false,geometry,routeMesh,ownedGeometries=[],textures=[],materials=[],batches=[];
+ let survey=false,lastGuideAt=0,lastGuideX=Infinity,lastGuideZ=Infinity;let ready=false,started=false,disposed=false,hidden=false,raf=0,last=0,lastDraw=-Infinity,dirty=true,yaw=Math.PI,pitch=0,stickX=0,stickY=0,stickPointer=null,lookPointer=null,lookX=0,lookY=0,guide=false,near=null,noticeTimer=0,lastNearby=-Infinity,modelStats=null,renderer,scene,camera,sky,cityContext,interiors,exterior,artisans,gardenUI,leaving=false,geometry,routeMesh,ownedGeometries=[],textures=[],materials=[],batches=[],hemiLight=null,sunLight=null,seasonPoints=null;
+ const palacePhases={
+  morning:{name:'晨曦',sky:'6c92b0',fog:'96b1bd',sun:'#ffe0b5',sunI:1.75,hemiI:2.05,day:.68,lamp:.15,sunY:.30},
+  noon:{name:'晴昼',sky:'6aa2d0',fog:'9dc2d8',sun:'#fff5e0',sunI:2.05,hemiI:2.28,day:1,lamp:0,sunY:.76},
+  dusk:{name:'入夜',sky:'273240',fog:'435057',sun:'#d8c7b6',sunI:1.15,hemiI:1.50,day:.18,lamp:.85,sunY:.06},
+  market:{name:'灯市',sky:'142430',fog:'172634',sun:'#c9d7e4',sunI:1.15,hemiI:1.50,day:0,lamp:1,sunY:-.18},
+  quiet:{name:'夜深',sky:'0b1624',fog:'12202e',sun:'#9eb6d4',sunI:.92,hemiI:1.25,day:0,lamp:.70,sunY:-.32},
+  dawn:{name:'将晓',sky:'40545d',fog:'627478',sun:'#e8ceb0',sunI:1.45,hemiI:1.78,day:.38,lamp:.38,sunY:.12}
+ };
+ const palaceSeasons={
+  spring:{name:'春·花朝',spring:1,summer:0,autumn:0,snow:0,skyTint:'#2c4252',fogTint:'#2d4039',w:.06},
+  summer:{name:'夏·荷风',spring:0,summer:1,autumn:0,snow:0,skyTint:'#123142',fogTint:'#163538',w:.08},
+  autumn:{name:'秋·金桂',spring:0,summer:0,autumn:1,snow:0,skyTint:'#352f3b',fogTint:'#4a3b29',w:.13},
+  winter:{name:'冬·瑞雪',spring:0,summer:0,autumn:0,snow:1,skyTint:'#4c5f74',fogTint:'#7b8ea0',w:.22}
+ };
+ let currentPhase='dusk',currentSeason='spring';
+ const palaceEnv={day:{value:.18},lamp:{value:.85},sunY:{value:.06},spring:{value:1},summer:{value:0},autumn:{value:0},snow:{value:0},time:{value:0},camPos:{value:null}};
+ function applyPalaceAtmosphere(){
+  const p=palacePhases[currentPhase]||palacePhases.dusk,s=palaceSeasons[currentSeason]||palaceSeasons.spring;
+  palaceEnv.day.value=p.day;palaceEnv.lamp.value=p.lamp;palaceEnv.sunY.value=p.sunY;
+  palaceEnv.spring.value=s.spring;palaceEnv.summer.value=s.summer;palaceEnv.autumn.value=s.autumn;palaceEnv.snow.value=s.snow;
+  const syncSel=(el,v)=>{if(!el)return;try{el.value=v;}catch{}for(const o of el.querySelectorAll('option'))o.toggleAttribute('selected',o.getAttribute('value')===v);};
+  syncSel($('palaceHour'),currentPhase);
+  syncSel($('palaceSeason'),currentSeason);
+  if(!ready||!scene)return;
+  const THREE=window.CHANGAN.THREE;
+  const bg=new THREE.Color('#'+p.sky).lerp(new THREE.Color(s.skyTint),s.w*(.65+.35*p.day));
+  const fg=new THREE.Color('#'+p.fog).lerp(new THREE.Color(s.fogTint),s.w*(.75+.25*p.day));
+  scene.background.copy(bg);scene.fog.color.copy(fg);
+  if(hemiLight)hemiLight.intensity=p.hemiI+s.snow*.18;
+  if(sunLight){sunLight.color.set(p.sun);if(s.snow)sunLight.color.lerp(new THREE.Color('#e2eef8'),.25);sunLight.intensity=p.sunI+s.snow*.12;}
+  sky?.setAtmosphere?.({horizonHex:bg.getHexString(),day:p.day,sunY:p.sunY,snow:s.snow,autumn:s.autumn,rain:params.get('weather')==='rain'});
+  dirty=true;
+ }
+ function setPalacePhase(id){if(!palacePhases[id])return false;currentPhase=id;applyPalaceAtmosphere();return true;}
+ function setPalaceSeason(id){if(!palaceSeasons[id])return false;currentSeason=id;applyPalaceAtmosphere();return true;}
  const removers=[],coarse=matchMedia('(pointer:coarse)').matches;let assetCancel=null,dossier=null;
  function listen(target,event,fn,options){target.addEventListener(event,fn,options);removers.push(()=>target.removeEventListener(event,fn,options));}
  const reading=()=>!!document.querySelector('dialog[open]');
@@ -60,6 +95,7 @@
   if(ready&&started&&!survey&&!reading()){let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-stickY,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+stickX;for(const action of held.values()){forward+=action==='forward'?1:action==='back'?-1:0;right+=action==='right'?1:action==='left'?-1:0;}const length=Math.max(1,Math.hypot(forward,right));forward/=length;right/=length;const v=window.ChanganPalaceWorld.direction(yaw,forward,right),oldY=physics.state.y;const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?14:10.5;physics.tick(dt,v.x*speed,v.z*speed);if(physics.state.z>330&&Math.abs(physics.state.x)<14&&v.z>.1){leavePalace();return;}moving=!!(forward||right||!physics.state.grounded||oldY!==physics.state.y);if(moving)dirty=true;updateNearby(now);if(now-lastGuideAt>900&&Math.hypot(physics.state.x-lastGuideX,physics.state.z-lastGuideZ)>10){lastGuideAt=now;updateGuide();}}
   if(ready&&dirty&&now-lastDraw>(coarse?33:16)){
    if(started&&!survey){const p=physics.state,cp=Math.cos(pitch);camera.position.set(p.x,p.y+1.62,p.z);camera.lookAt(p.x+Math.sin(yaw)*cp,p.y+1.62+Math.sin(pitch),p.z+Math.cos(yaw)*cp);if(camera.far!==1100||camera.near!==.12){camera.near=.12;camera.far=1100;camera.updateProjectionMatrix();}scene.fog.near=340;scene.fog.far=900;}else framePalace();
+   palaceEnv.time.value=now/1000;if(palaceEnv.camPos.value)palaceEnv.camPos.value.copy(camera.position);
    sky?.update(camera);renderer.render(scene,camera);dirty=false;lastDraw=now;
   }
   raf=requestAnimationFrame(animate);
@@ -70,24 +106,27 @@
   try{
    await new Promise((resolve,reject)=>{const s=document.createElement('script');let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);assetCancel=null;s.onload=s.onerror=null;if(error){s.remove();reject(error);}else resolve();},timer=setTimeout(()=>finish(Error('Palace renderer download timed out')),120000);assetCancel=()=>finish(Error('Palace left before download'));s.src='assets/changan-browser.js';s.onload=()=>finish();s.onerror=()=>finish(Error('Palace renderer unavailable'));document.head.append(s);});
    if(disposed)return;const THREE=window.CHANGAN?.THREE||globalThis.CHANGAN.THREE;window.CHANGAN={...(window.CHANGAN||globalThis.CHANGAN),THREE};
-   renderer=new THREE.WebGLRenderer({antialias:!coarse,alpha:false,powerPreference:'low-power'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;host.append(renderer.domElement);scene=new THREE.Scene();scene.background=new THREE.Color('#172634');scene.fog=new THREE.Fog('#172634',340,900);sky=window.ChanganPalaceSky.create(THREE,params.get('sky'),params.get('weather')==='rain');scene.add(sky.mesh);camera=new THREE.PerspectiveCamera(57,1,.12,1100);scene.add(new THREE.HemisphereLight('#a9bdd2','#584c43',1.5));const sun=new THREE.DirectionalLight('#c9d7e4',1.15);sun.position.set(-30,70,40);scene.add(sun);geometry=new THREE.BoxGeometry(1,1,1);ownedGeometries.push(geometry);const cylinder=new THREE.CylinderGeometry(.5,.5,1,10),ballGeometry=new THREE.SphereGeometry(.5,10,7);const gardenRock=new THREE.DodecahedronGeometry(.5,0);gardenRock.computeBoundingBox();const rb=gardenRock.boundingBox,rs=new THREE.Vector3();rb.getSize(rs);const rc=new THREE.Vector3();rb.getCenter(rc);gardenRock.translate(-rc.x,-rc.y,-rc.z);gardenRock.scale(1/rs.x,1/rs.y,1/rs.z);ownedGeometries.push(cylinder,ballGeometry,gardenRock);const roofGeometries=new Map();const turnedColumn=new THREE.LatheGeometry([new THREE.Vector2(.49,-.5),new THREE.Vector2(.5,-.43),new THREE.Vector2(.5,-.30),new THREE.Vector2(.47,.2),new THREE.Vector2(.43,.5)],12),columnBase=new THREE.LatheGeometry([new THREE.Vector2(.5,-.5),new THREE.Vector2(.5,-.30),new THREE.Vector2(.43,-.12),new THREE.Vector2(.38,.28),new THREE.Vector2(.30,.5)],12),ring=new THREE.TorusGeometry(.38,.085,5,16);
+   renderer=new THREE.WebGLRenderer({antialias:!coarse,alpha:false,powerPreference:'low-power'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;host.append(renderer.domElement);scene=new THREE.Scene();scene.background=new THREE.Color('#172634');scene.fog=new THREE.Fog('#172634',340,900);sky=window.ChanganPalaceSky.create(THREE,params.get('sky'),params.get('weather')==='rain');scene.add(sky.mesh);camera=new THREE.PerspectiveCamera(57,1,.12,1100);hemiLight=new THREE.HemisphereLight('#a9bdd2','#584c43',1.5);scene.add(hemiLight);sunLight=new THREE.DirectionalLight('#c9d7e4',1.15);sunLight.position.set(-30,70,40);scene.add(sunLight);palaceEnv.camPos.value=new THREE.Vector3();geometry=new THREE.BoxGeometry(1,1,1);ownedGeometries.push(geometry);const cylinder=new THREE.CylinderGeometry(.5,.5,1,10),ballGeometry=new THREE.SphereGeometry(.5,10,7);const gardenRock=new THREE.DodecahedronGeometry(.5,0);gardenRock.computeBoundingBox();const rb=gardenRock.boundingBox,rs=new THREE.Vector3();rb.getSize(rs);const rc=new THREE.Vector3();rb.getCenter(rc);gardenRock.translate(-rc.x,-rc.y,-rc.z);gardenRock.scale(1/rs.x,1/rs.y,1/rs.z);ownedGeometries.push(cylinder,ballGeometry,gardenRock);const roofGeometries=new Map();const turnedColumn=new THREE.LatheGeometry([new THREE.Vector2(.49,-.5),new THREE.Vector2(.5,-.43),new THREE.Vector2(.5,-.30),new THREE.Vector2(.47,.2),new THREE.Vector2(.43,.5)],12),columnBase=new THREE.LatheGeometry([new THREE.Vector2(.5,-.5),new THREE.Vector2(.5,-.30),new THREE.Vector2(.43,-.12),new THREE.Vector2(.38,.28),new THREE.Vector2(.30,.5)],12),ring=new THREE.TorusGeometry(.38,.085,5,16);
    const lotusGeo=new THREE.BufferGeometry();{const lp=[];for(let layer=0;layer<2;layer++){const cnt=layer?6:8,rOut=layer?.36:.5,yTop=layer?.48:.34;for(let j=0;j<cnt;j++){const a=j*Math.PI*2/cnt+layer*.35,a0=a-.36,a1=a+.36;lp.push(0,-.42,0,Math.cos(a0)*rOut*.65,0,Math.sin(a0)*rOut*.65,Math.cos(a)*rOut,yTop,Math.sin(a)*rOut,0,-.42,0,Math.cos(a)*rOut,yTop,Math.sin(a)*rOut,Math.cos(a1)*rOut*.65,0,Math.sin(a1)*rOut*.65);}}lotusGeo.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));lotusGeo.computeVertexNormals();}
    ownedGeometries.push(turnedColumn,columnBase,ring,lotusGeo);
    const colors={ground:'#5f574d',earth:'#ffffff',paving:'#ffffff',path:'#bac0c4',signwood:'#312116',cream:'#c8bda6',ceiling:'#6c513c',foundation:'#696c6b',resTile:'#424e56',window:'#c48145',plaster:'#c7ad88',joint:'#6c7368',wall:'#ae6044',tile:'#515f63',upperTile:'#344f50',ridge:'#58666f',wood:'#564137',stone:'#899297',red:'#ad3624',gold:'#dca85b',lattice:'#9e8361',leaf:'#324d42',water:'#264d56',paper:'#dbcfaa',ink:'#30383b',silk:'#b8bba4',screen:'#684d3f',skin:'#c7a17e',purple:'#605169',teal:'#426e65',ochre:'#b08c47',lamp:'#f2d7a0',lotusLeaf:'#526f53',lotusFlower:'#c1ae9f',ball:'#cbb68a',rock:'#6f7972',earthBed:'#6e5f47'};
-   function paintPalace(mat){
+   function paintPalace(mat,isRoof=false){
     mat.onBeforeCompile=shader=>{
-     shader.vertexShader='varying vec3 courtP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n courtP=(instanceMatrix*vec4(position,1.)).xyz;');
-     shader.fragmentShader='varying vec3 courtP;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.uniforms.dayFactor=palaceEnv.day;shader.uniforms.lampFactor=palaceEnv.lamp;shader.uniforms.seasonSnow=palaceEnv.snow;
+     shader.vertexShader='varying vec3 courtP;varying vec3 courtN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n courtP=(instanceMatrix*vec4(position,1.)).xyz;courtN=normalize(mat3(instanceMatrix)*normal);');
+     shader.fragmentShader='uniform float dayFactor,lampFactor,seasonSnow;varying vec3 courtP;varying vec3 courtN;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float a=abs(courtP.x),z=courtP.z;
       float gateZ=abs(z-285.)<abs(z-222.)?285.:222.;
       float h=gateZ==285.?8.87:4.87;
       float dx=abs(a-7.);
       if(gateZ==285.&&a>17.23&&a<31.69)dx=abs(mod(a-17.23,4.82)-2.41);
-      float glow=exp(-.15*dot(vec3(dx,courtP.y-h,abs(z-gateZ)-7.31),vec3(dx,courtP.y-h,abs(z-gateZ)-7.31)));
-      float heightShade=.6+.4*smoothstep(0.,3.,courtP.y);
+      float glow=exp(-.15*dot(vec3(dx,courtP.y-h,abs(z-gateZ)-7.31),vec3(dx,courtP.y-h,abs(z-gateZ)-7.31)))*lampFactor;
+      float heightShade=mix(.6,1.,smoothstep(0.,3.,courtP.y));
       float fibres=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-      outgoingLight*=heightShade*(.953+.094*fibres)*vec3(.88,.92,1.1);
+      vec3 toneTint=mix(vec3(.88,.92,1.1),vec3(1.04,1.03,1.0),dayFactor);
+      outgoingLight*=heightShade*(.953+.094*fibres)*toneTint;
       outgoingLight+=glow*(diffuseColor.rgb*vec3(1.66,.68,.24)+vec3(.043,.017,.004));
+      ${isRoof?`if(seasonSnow>.01){float up=smoothstep(.42,.82,abs(courtN.y));vec3 sc=mix(vec3(.58,.66,.78),vec3(.92,.95,.99),dayFactor);outgoingLight=mix(outgoingLight,sc,seasonSnow*up*.74);}`:''}
       #include <opaque_fragment>`);
     };
    }
@@ -111,11 +150,40 @@
        outgoingLight+=vec3(.32,.17,.05)*(bridgeGlow*.22+lanternGlow*.65)*(.72+.28*w);
        #include <opaque_fragment>`);
      };
-    }else paintPalace(material);materials.push(material);const mesh=new THREE.InstancedMesh(meshGeometry,material,items.length);mesh.name='palace-'+key;for(let i=0;i<items.length;i++){const b=items[i];dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(b.rx||0,b.ry||0,b.rz||0);dummy.scale.set(b.w,b.h,b.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}mesh.instanceMatrix.needsUpdate=true;scene.add(mesh);batches.push({mesh,color,items});if(++built%8===0)await new Promise(resolve=>setTimeout(resolve,0));}
+    }else paintPalace(material,roof);materials.push(material);const mesh=new THREE.InstancedMesh(meshGeometry,material,items.length);mesh.name='palace-'+key;for(let i=0;i<items.length;i++){const b=items[i];dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(b.rx||0,b.ry||0,b.rz||0);dummy.scale.set(b.w,b.h,b.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}mesh.instanceMatrix.needsUpdate=true;scene.add(mesh);batches.push({mesh,color,items});if(++built%8===0)await new Promise(resolve=>setTimeout(resolve,0));}
    const routeMaterial=new THREE.MeshBasicMaterial({color:'#aab9b9',transparent:true,opacity:.42,depthWrite:false});materials.push(routeMaterial);routeMesh=new THREE.InstancedMesh(geometry,routeMaterial,512);routeMesh.count=0;routeMesh.frustumCulled=false;scene.add(routeMesh);
-   exterior=window.ChanganPalaceGarden.surfaces(THREE);scene.add(exterior.mesh);
+   exterior=window.ChanganPalaceGarden.surfaces(THREE,palaceEnv);scene.add(exterior.mesh);
    interiors=window.ChanganPalaceInteriors.create(THREE,world);scene.add(interiors.group);
    cityContext=window.ChanganPalaceCity.create(THREE);scene.add(cityContext.group);
+   // Single lightweight seasonal particle batch for palace grounds (Points, never blocks plaque raycasts).
+   {
+    const cnt=320,pp=new Float32Array(cnt*3),ps=new Float32Array(cnt*3);
+    const rnd=i=>{const n=Math.sin(i*12.9898+78.233)*43758.5453;return n-Math.floor(n);};
+    for(let i=0;i<cnt;i++){pp[i*3]=(rnd(i*3+1)-.5)*56;pp[i*3+1]=rnd(i*3+2)*22;pp[i*3+2]=(rnd(i*3+3)-.5)*56;ps[i*3]=rnd(i*5+1);ps[i*3+1]=rnd(i*5+2);ps[i*3+2]=rnd(i*5+3);}
+    const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));pg.setAttribute('aSeed',new THREE.BufferAttribute(ps,3));ownedGeometries.push(pg);
+    const pm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:palaceEnv.time,dayFactor:palaceEnv.day,spring:palaceEnv.spring,summer:palaceEnv.summer,autumn:palaceEnv.autumn,snow:palaceEnv.snow,camPos:palaceEnv.camPos},
+     vertexShader:`attribute vec3 aSeed;uniform float time,dayFactor,spring,summer,autumn,snow;uniform vec3 camPos;varying vec3 vCol;varying float vAlpha;
+     void main(){
+      float fs=spring*1.25+summer*(-.3)+autumn*1.55+snow*2.2;
+      float sw=spring*2.0+summer*1.4+autumn*2.4+snow*1.3;
+      vec3 p=position;p.y=mod(p.y-time*fs+aSeed.x*22.,22.);p.x+=sin(time*(.7+aSeed.y)+aSeed.z*6.283)*sw;p.z+=cos(time*(.6+aSeed.z)+aSeed.x*6.283)*sw*.75;
+      vec3 rel=mod(p-camPos+vec3(28.,0.,28.),vec3(56.,22.,56.))-vec3(28.,0.,28.);
+      vec3 wp=vec3(camPos.x+rel.x,max(.8,camPos.y-3.+rel.y),camPos.z+rel.z);
+      vec4 mv=modelViewMatrix*vec4(wp,1.);gl_Position=projectionMatrix*mv;
+      gl_PointSize=clamp((spring*5.2+summer*6.0+autumn*5.8+snow*5.4)*(22./max(2.,-mv.z)),2.,9.);
+      vCol=mix(vec3(1.,.78,.84),vec3(1.,.93,.95),aSeed.x)*spring+vec3(.78,1.,.48)*summer+mix(vec3(.96,.68,.20),vec3(.84,.28,.16),aSeed.y)*autumn+vec3(.93,.97,1.)*snow;
+      float aSum=summer*(1.-smoothstep(.12,.55,dayFactor))*(.45+.55*sin(time*3.+aSeed.x*12.56))*.8;
+      vAlpha=(spring*.7+aSum+autumn*.78+snow*.88)*smoothstep(1.,4.,-mv.z)*(1.-smoothstep(20.,30.,-mv.z));
+     }`,
+     fragmentShader:`varying vec3 vCol;varying float vAlpha;
+     void main(){
+      float d=length(gl_PointCoord-.5);
+      if(d>.5||vAlpha<.01)discard;
+      gl_FragColor=vec4(vCol,(1.-smoothstep(.18,.5,d))*vAlpha);
+      #include <colorspace_fragment>
+     }`
+    });materials.push(pm);seasonPoints=new THREE.Points(pg,pm);seasonPoints.name='palace-season-particles';seasonPoints.frustumCulled=false;scene.add(seasonPoints);
+   }
    // Raised lettering is real gold geometry; no image request or UV face can erase it.
    const signGeometry=window.ChanganPalaceLettering.geometry(THREE,world.signs);ownedGeometries.push(signGeometry);const signMaterial=new THREE.MeshBasicMaterial({color:'#edcc80',side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});materials.push(signMaterial);const signMesh=new THREE.Mesh(signGeometry,signMaterial);signMesh.name='mounted-traditional-plaques';signMesh.userData.traditionalText=world.signs.map(s=>s.text);scene.add(signMesh);
    if(window.ChanganTown&&window.ChanganTownModels){townActors=window.ChanganTownModels.people(THREE,scene,townPeople,(x,z)=>physics.groundAt(x,z),()=>window.ChanganTown.snapshot());
@@ -123,8 +191,8 @@
    townErrandEcho=window.ChanganErrandScene?.create(THREE,scene,'palace',townPeople,(x,z)=>physics.groundAt(x,z),()=>window.ChanganTown.errands?.snapshot());
    window.ChanganTown.attach({world:'palace',crossWorld(world){if(world==='city')leavePalace();},active:()=>started&&!survey&&!hidden&&!reading(),near:id=>canReach(id),distance:id=>{const n=townPeople.find(n=>n.id===id);return Math.hypot(physics.state.x-n.point[0],physics.state.z-n.point[1]);},go(id){if(!townPeople.some(n=>n.id===id))return;if(!started)start();clearInput();townTrack=id;townErrandFollowing=window.ChanganTown.errands?.objective()?.person===id;guide=true;sync();notice('循引路找到'+townPeople.find(n=>n.id===id).name+'；走到本人案边再动手。');}});
    listen(window,'changan-errands-progress',()=>{townErrandEcho?.refresh();if(townErrandFollowing){const o=window.ChanganTown.errands?.objective();if(o?.world==='palace')townTrack=o.person;else{townTrack=null;townErrandFollowing=false;guide=false;}}dirty=true;sync();});listen(window,'changan-town-progress',()=>{townActors.refresh();dirty=true;});listen(document.getElementById('townDialog'),'close',()=>{clearInput();dirty=true;});}
-   if(window.ChanganPalaceInteriors?.artisans){artisans=window.ChanganPalaceInteriors.artisans(THREE,world,townPeople,(x,z)=>physics.groundAt(x,z));scene.add(artisans.mesh);}
-   ready=true;modelStats={boxes:world.boxes.length,solidBoxes:world.boxes.filter(b=>b.solid).length,batches:batches.length+1+cityContext.batches+interiors.batches+exterior.batches+(artisans?artisans.batches:0),exteriorImages:false,gardenPlaces:world.garden.areas.length,interiorHalls:interiors.specs.length,floorTiles:interiors.tiles,wovenMats:interiors.mats,cityVistaQuads:cityContext.quads,cityExcerptLoaded:true,characters:3,town:townActors?.summary(),errands:townErrandEcho?.summary(),buildings:world.buildings.length,roofs:world.boxes.filter(b=>b.kind==='roof').length,styles:[...new Set(world.halls.map(h=>h.style))],fixedPlaques:world.signs.length,plaqueLetterTriangles:signGeometry.attributes.position.count/3,sky:'procedural-night',roadsideLampPoles:0,spatialCells:physics.spatialCells,pointLights:0,cityModelDownloaded:false};resize();sync();updateGardenEcho();$('palaceSurvey').disabled=false;$('palaceBegin').disabled=false;$('palaceBegin').textContent=book.snapshot().seen.length?'接着这页奏议':'提灯入宫';$('palaceStatus').textContent='重门、朝庭与廊庑已展开；可点「观宫」先览全貌。';schedule();if(character(params.get('visit')))visitPerson(params.get('visit'),params.get('page')||'quest');else if(params.get('embedded')==='1'){physics.place({x:0,z:301});start();}if(params.get('embedded')==='1'&&window.parent!==window)window.parent.postMessage({type:'changan-palace-ready',version:1},location.origin);
+   if(window.ChanganPalaceInteriors?.artisans){artisans=window.ChanganPalaceInteriors.artisans(THREE,world,townPeople,(x,z)=>physics.groundAt(x,z),palaceEnv);scene.add(artisans.mesh);}
+   ready=true;modelStats={boxes:world.boxes.length,solidBoxes:world.boxes.filter(b=>b.solid).length,batches:batches.length+1+cityContext.batches+interiors.batches+exterior.batches+(artisans?artisans.batches:0)+(seasonPoints?1:0),exteriorImages:false,gardenPlaces:world.garden.areas.length,interiorHalls:interiors.specs.length,floorTiles:interiors.tiles,wovenMats:interiors.mats,cityVistaQuads:cityContext.quads,cityExcerptLoaded:true,characters:3,town:townActors?.summary(),errands:townErrandEcho?.summary(),buildings:world.buildings.length,roofs:world.boxes.filter(b=>b.kind==='roof').length,styles:[...new Set(world.halls.map(h=>h.style))],fixedPlaques:world.signs.length,plaqueLetterTriangles:signGeometry.attributes.position.count/3,sky:'procedural-night',roadsideLampPoles:0,spatialCells:physics.spatialCells,pointLights:0,cityModelDownloaded:false};applyPalaceAtmosphere();resize();sync();updateGardenEcho();$('palaceSurvey').disabled=false;$('palaceBegin').disabled=false;$('palaceBegin').textContent=book.snapshot().seen.length?'接着这页奏议':'提灯入宫';$('palaceStatus').textContent='重门、朝庭与廊庑已展开；可点「观宫」先览全貌。';schedule();if(character(params.get('visit')))visitPerson(params.get('visit'),params.get('page')||'quest');else if(params.get('embedded')==='1'){physics.place({x:0,z:301});start();}if(params.get('embedded')==='1'&&window.parent!==window)window.parent.postMessage({type:'changan-palace-ready',version:1},location.origin);
    listen(renderer.domElement,'webglcontextlost',e=>{e.preventDefault();hidden=true;clearInput();cancelAnimationFrame(raf);raf=0;$('palaceWelcome').hidden=false;$('palaceBegin').disabled=true;$('palaceStatus').textContent='画面暂时歇下，已记下的奏议仍在。可重新展开，或先读人物史料。';$('palaceRetry').hidden=false;});
    listen(renderer.domElement,'pointerdown',e=>{if(!started||survey||reading())return;lookPointer=e.pointerId;lookX=e.clientX;lookY=e.clientY;if(e.pointerType==='mouse'&&renderer.domElement.requestPointerLock){try{const p=renderer.domElement.requestPointerLock();p?.catch?.(()=>notice('可按住画面环顾；空格跳跃，E 查看。'));}catch{notice('可按住画面环顾；空格跳跃，E 查看。');}}else renderer.domElement.setPointerCapture?.(e.pointerId);});
    listen(renderer.domElement,'pointermove',e=>{if(!started||survey||reading())return;let dx=0,dy=0;if(document.pointerLockElement===renderer.domElement){dx=e.movementX;dy=e.movementY;}else if(lookPointer===e.pointerId){dx=e.clientX-lookX;dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;}else return;yaw-=dx*.0034;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.003));dirty=true;lastNearby=-Infinity;});
@@ -134,6 +202,8 @@
  dossier=window.ChanganPalaceDossier?.create({content,dialog,open:(title,label,html)=>open(title,label,html,true),close,notice,canReach,biography,listen,onChange:sync,onFollow:()=>{if(!ready){notice('宫阙画面还在展开，可先读人物志；画面就绪后再循灯。');return false;}if(!started)start();return true;}})||{open(id){const p=character(id);if(p)open(p.name,p.role,biography(id)+'<p class="dialog-note">人物志暂未下载完整，重新打开页面可重试；小传与宫中修缮议仍可继续。</p>',true);},objective:()=>null,interact:()=>false,stop(){},suspend(){},dispose(){},snapshot:()=>({unavailable:true})};
  gardenUI=window.ChanganPalaceGarden.createUI({storage,open:(title,label,html)=>open(title,label,html,false,true),close,canReach,go:teleport,listen,dialog,onChange:updateGardenEcho});
  listen($('palaceGarden'),'click',()=>gardenUI.catalog());
+ if($('palaceHour'))listen($('palaceHour'),'change',e=>setPalacePhase(e.target.value));
+ if($('palaceSeason'))listen($('palaceSeason'),'change',e=>setPalaceSeason(e.target.value));
  listen(document.querySelector('.palace-header .back'),'click',e=>{e.preventDefault();leavePalace();});listen($('palaceSurvey'),'click',surveyView);listen($('palaceResearch'),'click',research);listen($('palaceBegin'),'click',start);listen($('palaceRetry'),'click',()=>location.reload());listen($('palaceRead'),'click',people);listen($('palacePeople'),'click',people);listen($('palaceMap'),'click',map);listen($('palaceHelp'),'click',help);listen($('palaceDialogClose'),'click',close);listen($('palaceInteract'),'click',interact);listen($('palaceUntrack'),'click',()=>{townTrack=null;townErrandFollowing=false;guide=false;dossier.stop();sync();notice('个人托付已暂搁，云端进度保留；继续宫中修缮议。');});listen($('palaceGuide'),'click',()=>{if(book.snapshot().complete&&!dossier.objective()&&!townTrack)ending();else{guide=!guide;sync();}});
  function jumpFromControl(){if(started&&!reading()){physics.jump();dirty=true;}}
  listen($('palaceJump'),'pointerdown',event=>{
@@ -153,6 +223,6 @@
  listen(document,'visibilitychange',()=>{hidden=document.hidden;clearInput();if(hidden){cancelAnimationFrame(raf);raf=0;}else{dirty=true;schedule();}});
  listen(window,'pagehide',e=>{hidden=true;clearInput();releaseMouse();cancelAnimationFrame(raf);raf=0;if(!e.persisted)dispose();});listen(window,'pageshow',e=>{if(e.persisted){hidden=document.hidden;last=0;dirty=true;schedule();}});
  function dispose(){if(disposed)return;disposed=true;townActors?.dispose();townErrandEcho?.dispose();window.ChanganTown?.dispose();dossier?.dispose();gardenUI?.dispose();assetCancel?.();cancelAnimationFrame(raf);clearTimeout(noticeTimer);clearInput();releaseMouse();for(const remove of removers)remove();for(const batch of batches)batch.mesh.dispose();routeMesh?.dispose();for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of ownedGeometries)g.dispose();sky?.dispose();cityContext?.dispose();interiors?.dispose();exterior?.dispose();artisans?.dispose();scene?.clear();renderer?.dispose();renderer?.domElement.remove();}
- window.ChanganPalace={start,openPerson:person,openPeople:people,openMap:map,snapshot:()=>({ready,started,survey,disposed,player:{...physics.state,yaw,pitch},progress:book.snapshot(),dossier:dossier.snapshot(),garden:gardenUI.snapshot(),scene:modelStats}),dispose};
- const params=new URLSearchParams(location.search),requested=params.get('person');if(character(requested))person(requested,params.get('page')||'bio');else if(location.hash==='#people')people();build();
+ window.ChanganPalace={start,openPerson:person,openPeople:people,openMap:map,setPhase:setPalacePhase,setSeason:setPalaceSeason,snapshot:()=>({ready,started,survey,disposed,atmosphere:{phase:currentPhase,season:currentSeason},player:{...physics.state,yaw,pitch},progress:book.snapshot(),dossier:dossier.snapshot(),garden:gardenUI.snapshot(),scene:modelStats}),dispose};
+ const params=new URLSearchParams(location.search),requested=params.get('person');if(palacePhases[params.get('phase')])currentPhase=params.get('phase');if(palaceSeasons[params.get('season')])currentSeason=params.get('season');if(character(requested))person(requested,params.get('page')||'bio');else if(location.hash==='#people')people();build();
 })();
